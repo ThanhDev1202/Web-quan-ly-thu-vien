@@ -23,6 +23,7 @@ router.use('/copies', copyRoutes);
 router.use('/previews', previewRoutes);
 router.use('/upload', uploadRoutes);
 router.use('/rag', require('./rag')); // chat public; status/sync/stop admin-only
+router.use('/announcements', require('./announcements')); // auth handled per-route
 
 // Protected routes (require valid JWT)
 router.use('/users', verifyToken, userRoutes);

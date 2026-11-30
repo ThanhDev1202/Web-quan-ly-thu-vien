@@ -14,6 +14,22 @@ export default function Navbar() {
   const notifRef = useRef(null);
 
   const storageKey = user?.id ? `seen_approved_borrows_${user.id}` : null;
+  const annKey = user?.id ? `seen_announcements_${user.id}` : null;
+  const [annList, setAnnList] = useState([]);
+  const [seenAnn, setSeenAnn] = useState([]);
+
+  useEffect(() => {
+    if (!annKey) {
+      setSeenAnn([]);
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(annKey) || '[]');
+      setSeenAnn(Array.isArray(saved) ? saved : []);
+    } catch {
+      setSeenAnn([]);
+    }
+  }, [annKey]);
 
   useEffect(() => {
     if (!storageKey) {
@@ -31,12 +47,17 @@ export default function Navbar() {
   const fetchApprovedNotifications = useCallback(async () => {
     if (!isAuthenticated || user?.role !== 'reader') {
       setApprovedList([]);
+      setAnnList([]);
       return;
     }
     try {
-      const res = await api.get('/borrow/all');
+      const [res, annRes] = await Promise.all([
+        api.get('/borrow/all'),
+        api.get('/announcements', { params: { limit: 10 } }).catch(() => ({ data: [] })),
+      ]);
       const rows = Array.isArray(res.data) ? res.data : [];
       setApprovedList(rows.filter((r) => r.status === 'approved'));
+      setAnnList(Array.isArray(annRes.data) ? annRes.data : []);
     } catch {
       // ignore background poll errors
     }
@@ -59,13 +80,21 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const unreadCount = approvedList.filter((r) => !seenIds.includes(r.id)).length;
+  const unreadAnn = annList.filter((a) => !seenAnn.includes(a.id));
+  const unreadCount = approvedList.filter((r) => !seenIds.includes(r.id)).length + unreadAnn.length;
+  const badgeTotal = approvedList.length + unreadAnn.length;
 
   const markAllSeen = () => {
-    if (!storageKey) return;
-    const next = Array.from(new Set([...seenIds, ...approvedList.map((r) => r.id)]));
-    setSeenIds(next);
-    localStorage.setItem(storageKey, JSON.stringify(next));
+    if (storageKey) {
+      const next = Array.from(new Set([...seenIds, ...approvedList.map((r) => r.id)]));
+      setSeenIds(next);
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    }
+    if (annKey) {
+      const nextAnn = Array.from(new Set([...seenAnn, ...annList.map((a) => a.id)]));
+      setSeenAnn(nextAnn);
+      localStorage.setItem(annKey, JSON.stringify(nextAnn));
+    }
   };
 
   const handleToggleNotif = () => {
@@ -101,6 +130,10 @@ export default function Navbar() {
                 <i className="fa-solid fa-book-open-reader"></i> Mượn sách & lịch sử
               </Link>
             )}
+
+            <Link to="/announcements">
+              <i className="fa-solid fa-bullhorn"></i> Thông báo chung
+            </Link>
 
             <Link to="/change-password">
               <i className="fa-solid fa-key"></i> Đổi mật khẩu
@@ -162,7 +195,7 @@ export default function Navbar() {
                   }}
                 >
                   <i className="fa-solid fa-bell"></i>
-                  {approvedList.length > 0 && (
+                  {badgeTotal > 0 && (
                     <span
                       style={{
                         position: 'absolute',
@@ -182,7 +215,7 @@ export default function Navbar() {
                         border: '2px solid #1e3a8a',
                       }}
                     >
-                      {approvedList.length}
+                      {badgeTotal}
                     </span>
                   )}
                 </button>
@@ -217,17 +250,43 @@ export default function Navbar() {
                     >
                       <span>
                         <i className="fa-solid fa-bell" style={{ color: '#2563eb', marginRight: 6 }}></i>
-                        Thông báo duyệt mượn
+                        Thông báo
                       </span>
-                      <span className="badge badge-available">{approvedList.length}</span>
+                      <span className="badge badge-available">{badgeTotal}</span>
                     </div>
 
-                    {approvedList.length === 0 ? (
+                    {approvedList.length === 0 && annList.length === 0 ? (
                       <div style={{ padding: '20px 16px', textAlign: 'center', color: '#64748b', fontSize: '0.88rem' }}>
-                        Hiện chưa có yêu cầu mượn nào được duyệt mới.
+                        Hiện chưa có thông báo mới.
                       </div>
                     ) : (
                       <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                        {annList.map((a) => (
+                          <div
+                            key={`ann-${a.id}`}
+                            onClick={() => {
+                              setNotifOpen(false);
+                              navigate(`/announcements/${a.id}`);
+                            }}
+                            style={{
+                              padding: '12px 16px',
+                              borderBottom: '1px solid #f1f5f9',
+                              cursor: 'pointer',
+                              background: unreadAnn.some((u) => u.id === a.id) ? '#eff6ff' : '#fff',
+                            }}
+                          >
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#1d4ed8', marginBottom: 4 }}>
+                              <i className="fa-solid fa-bullhorn" style={{ marginRight: 6 }}></i>
+                              {a.title}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                              {a.excerpt}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 2 }}>
+                              {new Date(a.createdAt).toLocaleString('vi-VN')}
+                            </div>
+                          </div>
+                        ))}
                         {approvedList.map((item) => (
                           <div
                             key={item.id}

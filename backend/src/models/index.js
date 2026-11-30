@@ -10,6 +10,10 @@ const BookCopy = require('./bookCopy');
 const BorrowRecord = require('./borrowRecord');
 const AuditLog = require('./auditLog');
 const BookPreview = require('./bookPreview');
+const Announcement = require('./announcement');
+
+Announcement.belongsTo(User, { as: 'author', foreignKey: 'authorId' });
+User.hasMany(Announcement, { foreignKey: 'authorId' });
 
 // =====================================
 // USER - BORROW RECORD
@@ -135,4 +139,5 @@ module.exports = {
     BorrowRecord,
     AuditLog,
     BookPreview,
+    Announcement,
 };
