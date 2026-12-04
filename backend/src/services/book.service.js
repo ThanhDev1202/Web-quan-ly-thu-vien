@@ -1,5 +1,13 @@
 
-const { Book, Author, Category, BookCopy, BookPreview } = require('../models');
+const {
+  Book,
+  Author,
+  Category,
+  BookCopy,
+  BookPreview,
+  sequelize,
+} = require('../models');
+
 const { findOrCreateAuthors } = require('./author.service');
 const { createAuditLog } = require('./audit.service');
 
@@ -14,12 +22,14 @@ function createError(message, statusCode) {
 
 /**
  * Helper: Create audit entry
+ * Supports transaction when provided.
  */
-function createAuditEntry(userId, action, description) {
+function createAuditEntry(userId, action, description, transaction) {
   return createAuditLog({
     userId,
     action,
     description,
+    transaction,
   });
 }
 
@@ -48,53 +58,72 @@ async function createBook({
   let book;
 
   try {
-    // Validate book title
-    if (!title || !title.trim()) {
+    if (
+      !title ||
+      typeof title !== 'string' ||
+      !title.trim()
+    ) {
       throw createError('Tựa sách là bắt buộc.', 400);
     }
 
-    // Create book
-    book = await Book.create({
-      title: title.trim(),
-      isbn,
-      publisher,
-      publicationYear,
-      description,
-      coverImage,
-      categoryId,
-    });
+    book = await sequelize.transaction(async (transaction) => {
 
-    // Attach authors if provided
-    if (authorNames) {
-      const authors = await findOrCreateAuthors(
-        authorNames,
-        userId
+      // Create book
+      const newBook = await Book.create({
+        title: title.trim(),
+        isbn,
+        publisher,
+        publicationYear,
+        description,
+        coverImage,
+        categoryId,
+      }, { transaction });
+
+      // Attach authors if provided
+      if (authorNames) {
+        const authors = await findOrCreateAuthors(
+          authorNames,
+          userId,
+          transaction
+        );
+
+        if (authors.length > 0) {
+          await newBook.addAuthors(authors, { transaction });
+        }
+      }
+
+      // Attach preview document if provided
+      if (previewFileUrl) {
+        await BookPreview.create({
+          bookId: newBook.id,
+          fileUrl: previewFileUrl,
+          fileType: previewFileType ||
+            (previewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
+          status: 'active',
+        }, { transaction });
+      }
+
+      // Get complete book information
+      const completeBook = await Book.findByPk(newBook.id, {
+        include: bookIncludes,
+        transaction,
+      });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        userId,
+        'book_create',
+        `Successfully created book "${completeBook.title}". Book ID: ${completeBook.id}`,
+        transaction
       );
 
-      if (authors.length > 0) {
-        await book.addAuthors(authors);
-      }
-    }
-
-    // Attach preview document if provided
-    if (previewFileUrl) {
-      await BookPreview.create({
-        bookId: book.id,
-        fileUrl: previewFileUrl,
-        fileType: previewFileType ||
-          (previewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
-        status: 'active',
-      });
-    }
-
-    // Get complete book information
-    book = await Book.findByPk(book.id, {
-      include: bookIncludes,
+      return completeBook;
     });
 
   } catch (error) {
 
-    // Operation failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         userId,
@@ -106,17 +135,6 @@ async function createBook({
     }
 
     throw error;
-  }
-
-  // Operation successful -> Write success audit
-  try {
-    await createAuditEntry(
-      userId,
-      'book_create',
-      `Successfully created book "${book.title}". Book ID: ${book.id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return book;
@@ -165,55 +183,74 @@ async function updateBook(id, {
   let book;
 
   try {
-    // Find existing book
-    book = await Book.findByPk(id);
+    book = await sequelize.transaction(async (transaction) => {
 
-    if (!book) {
-      throw createError('Không tìm thấy sách', 404);
-    }
+      // Find and lock existing book
+      const existingBook = await Book.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
 
-    // Update book information
-    await book.update({
-      title,
-      isbn,
-      publisher,
-      publicationYear,
-      description,
-      coverImage: coverImage !== undefined
-        ? coverImage
-        : book.coverImage,
-      categoryId,
-    });
+      if (!existingBook) {
+        throw createError('Không tìm thấy sách', 404);
+      }
 
-    // Update authors if provided
-    if (authorNames !== undefined) {
-      const authors = await findOrCreateAuthors(
-        authorNames,
-        userId
+      // Update book information
+      await existingBook.update({
+        title,
+        isbn,
+        publisher,
+        publicationYear,
+        description,
+        coverImage: coverImage !== undefined
+          ? coverImage
+          : existingBook.coverImage,
+        categoryId,
+      }, { transaction });
+
+      // Update authors if provided
+      if (authorNames !== undefined) {
+        const authors = await findOrCreateAuthors(
+          authorNames,
+          userId,
+          transaction
+        );
+
+        await existingBook.setAuthors(authors, { transaction });
+      }
+
+      // Attach new preview document if provided
+      if (previewFileUrl) {
+        await BookPreview.create({
+          bookId: existingBook.id,
+          fileUrl: previewFileUrl,
+          fileType: previewFileType ||
+            (previewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
+          status: 'active',
+        }, { transaction });
+      }
+
+      // Get updated book information
+      const updatedBook = await Book.findByPk(id, {
+        include: bookIncludes,
+        transaction,
+      });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        userId,
+        'book_update',
+        `Successfully updated book "${updatedBook.title}". Book ID: ${id}`,
+        transaction
       );
 
-      await book.setAuthors(authors);
-    }
-
-    // Attach new preview document if provided
-    if (previewFileUrl) {
-      await BookPreview.create({
-        bookId: book.id,
-        fileUrl: previewFileUrl,
-        fileType: previewFileType ||
-          (previewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
-        status: 'active',
-      });
-    }
-
-    // Get updated book information
-    book = await Book.findByPk(id, {
-      include: bookIncludes,
+      return updatedBook;
     });
 
   } catch (error) {
 
-    // Operation failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         userId,
@@ -227,17 +264,6 @@ async function updateBook(id, {
     throw error;
   }
 
-  // Operation successful -> Write success audit
-  try {
-    await createAuditEntry(
-      userId,
-      'book_update',
-      `Successfully updated book "${book.title}". Book ID: ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
-  }
-
   return book;
 }
 
@@ -246,17 +272,36 @@ async function updateBook(id, {
  */
 async function deleteBook(id, userId) {
   try {
-    const deleted = await Book.destroy({
-      where: { id },
-    });
+    await sequelize.transaction(async (transaction) => {
 
-    if (!deleted) {
-      throw createError('Không tìm thấy sách', 404);
-    }
+      // Find and lock existing book
+      const book = await Book.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (!book) {
+        throw createError('Không tìm thấy sách', 404);
+      }
+
+      const bookTitle = book.title;
+
+      // Delete book
+      await book.destroy({ transaction });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        userId,
+        'book_delete',
+        `Successfully deleted book "${bookTitle}". Book ID: ${id}`,
+        transaction
+      );
+    });
 
   } catch (error) {
 
-    // Operation failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         userId,
@@ -268,17 +313,6 @@ async function deleteBook(id, userId) {
     }
 
     throw error;
-  }
-
-  // Operation successful -> Write success audit
-  try {
-    await createAuditEntry(
-      userId,
-      'book_delete',
-      `Successfully deleted book ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return {

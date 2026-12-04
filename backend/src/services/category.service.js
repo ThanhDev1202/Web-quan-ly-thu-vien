@@ -1,5 +1,5 @@
 
-const { Category } = require('../models');
+const { Category, sequelize } = require('../models');
 const { createAuditLog } = require('./audit.service');
 
 /**
@@ -13,12 +13,14 @@ function createError(message, statusCode) {
 
 /**
  * Helper: Create audit entry
+ * Supports transaction when provided.
  */
-function createAuditEntry(userId, action, description) {
+function createAuditEntry(userId, action, description, transaction) {
   return createAuditLog({
     userId,
     action,
     description,
+    transaction,
   });
 }
 
@@ -29,19 +31,38 @@ async function createCategory({ name, description }, userId) {
   let category;
 
   try {
-    if (!name || !name.trim()) {
-      throw createError('Tên thể loại là bắt buộc.', 400);
-    }
+    category = await sequelize.transaction(async (transaction) => {
 
-    // Create category
-    category = await Category.create({
-      name: name.trim(),
-      description,
+      // Validate category name
+      if (
+        !name ||
+        typeof name !== 'string' ||
+        !name.trim()
+      ) {
+        throw createError('Tên thể loại là bắt buộc.', 400);
+      }
+
+      // Create category
+      const newCategory = await Category.create({
+        name: name.trim(),
+        description,
+      }, { transaction });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        userId,
+        'category_create',
+        `Successfully created category "${newCategory.name}". Category ID: ${newCategory.id}`,
+        transaction
+      );
+
+      return newCategory;
     });
 
   } catch (error) {
 
-    // Create failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         userId,
@@ -53,17 +74,6 @@ async function createCategory({ name, description }, userId) {
     }
 
     throw error;
-  }
-
-  // Create successful -> Write success audit
-  try {
-    await createAuditEntry(
-      userId,
-      'category_create',
-      `Successfully created category "${category.name}". Category ID: ${category.id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return category;
