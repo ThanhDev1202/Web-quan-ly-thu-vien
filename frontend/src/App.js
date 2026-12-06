@@ -16,6 +16,7 @@ import ChangePassword from './pages/ChangePassword';
 import AdminUserManagement from './pages/AdminUserManagement';
 import AIKnowledgeAdmin from './pages/AIKnowledgeAdmin';
 import Announcements, { AnnouncementDetail } from './pages/Announcements';
+import Feedbacks from './pages/Feedbacks';
 
 // Protected Route Wrapper
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -88,6 +89,9 @@ function AppContent() {
           } />
           <Route path="/announcements/:id" element={
             <ProtectedRoute><AnnouncementDetail /></ProtectedRoute>
+          } />
+          <Route path="/feedbacks" element={
+            <ProtectedRoute><Feedbacks /></ProtectedRoute>
           } />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

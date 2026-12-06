@@ -194,11 +194,11 @@ async function register({
  * Read-only database operation.
  * No transaction is necessary.
  */
-async function login({ email, password }) {
+async function login({ username, password }) {
 
-  // Validate email
-  if (!email || typeof email !== 'string' || !email.trim()) {
-    throw createError('Email is required', 400);
+  // Validate username
+  if (!username || typeof username !== 'string' || !username.trim()) {
+    throw createError('Username is required', 400);
   }
 
   // Validate password
@@ -215,17 +215,17 @@ async function login({ email, password }) {
     throw createError('JWT_SECRET is not configured', 500);
   }
 
-  // Find user by normalized email
-  const normalizedEmail = email.trim().toLowerCase();
+  // Find user by normalized username
+  const normalizedUsername = username.trim();
 
   const user = await User.findOne({
     where: {
-      email: normalizedEmail,
+      username: normalizedUsername,
     },
   });
 
   if (!user) {
-    throw createError('Invalid email or password', 401);
+    throw createError('Invalid username or password', 401);
   }
 
   // Compare password with database hash
@@ -235,7 +235,7 @@ async function login({ email, password }) {
   );
 
   if (!isMatch) {
-    throw createError('Invalid email or password', 401);
+    throw createError('Invalid username or password', 401);
   }
 
   // Check account status

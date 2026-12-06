@@ -21,8 +21,8 @@ router.post('/register', async (req, res) => {
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const { token, user } = await authService.login({ email, password });
+    const { username, password } = req.body;
+    const { token, user } = await authService.login({ username, password });
     return res.status(200).json({
       message: 'Login successful',
       token,

@@ -135,8 +135,13 @@ export default function Navbar() {
               <i className="fa-solid fa-bullhorn"></i> Thông báo chung
             </Link>
 
+            <Link to="/feedbacks">
+              <i className="fa-solid fa-comment-dots"></i>{' '}
+              {user?.role === 'reader' ? 'Gửi phản ánh' : 'Phản ánh độc giả'}
+            </Link>
+
             <Link to="/change-password">
-              <i className="fa-solid fa-key"></i> Đổi mật khẩu
+              <i className="fa-solid fa-user-gear"></i> Tài khoản & Mật khẩu
             </Link>
 
             {(user?.role === 'admin' || user?.role === 'librarian') && (

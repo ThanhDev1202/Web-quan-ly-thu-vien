@@ -115,9 +115,6 @@ export default function AuditLogs() {
               Hiển thị <strong>{logs.length}</strong> / <strong>{pagination.total}</strong> bản ghi
             </span>
           )}
-          <span className="tech-pill tech-pill-bc" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
-            <i className="fa-solid fa-cube"></i> Immutable Blockchain Hash Ready
-          </span>
         </div>
       </div>
 
@@ -205,13 +202,12 @@ export default function AuditLogs() {
               <th>Người Thực Hiện</th>
               <th>Hành Động</th>
               <th>Mô Tả Chi Tiết</th>
-              <th>Trạng Thái Mã Hóa</th>
             </tr>
           </thead>
           <tbody>
             {!loading && logs.length === 0 ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+                <td colSpan="5" style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
                   <i className="fa-regular fa-folder-open" style={{ fontSize: '2rem', display: 'block', marginBottom: '8px' }}></i>
                   Không tìm thấy bản ghi nhật ký nào.
                 </td>
@@ -239,11 +235,6 @@ export default function AuditLogs() {
                       </span>
                     </td>
                     <td>{log.description || '-'}</td>
-                    <td>
-                      <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>
-                        <i className="fa-solid fa-lock"></i> HQC Verified
-                      </span>
-                    </td>
                   </tr>
                 );
               })

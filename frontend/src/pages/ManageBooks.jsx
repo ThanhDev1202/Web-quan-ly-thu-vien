@@ -50,6 +50,12 @@ export default function ManageBooks() {
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [uploadingModalDoc, setUploadingModalDoc] = useState(false);
 
+  // Modal State for Changing Book Cover Image
+  const [selectedBookForCover, setSelectedBookForCover] = useState(null);
+  const [editCoverUrl, setEditCoverUrl] = useState('');
+  const [uploadingModalCover, setUploadingModalCover] = useState(false);
+  const [savingCover, setSavingCover] = useState(false);
+
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -357,6 +363,57 @@ export default function ManageBooks() {
       loadAll();
     } catch (err) {
       showNotification(err.response?.data?.message || 'Lỗi xóa sách', true);
+    }
+  };
+
+  // Change Book Cover Modal
+  const handleOpenCoverModal = (book) => {
+    setSelectedBookForCover(book);
+    setEditCoverUrl(book.coverImage || '');
+  };
+
+  const handleModalCoverFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploadingModalCover(true);
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await api.post('/upload', {
+          fileName: file.name,
+          fileData: reader.result,
+          fileType: 'image',
+        });
+        setEditCoverUrl(res.data.fileUrl);
+        showNotification('✅ Tải lên ảnh bìa mới thành công! Nhấn "Lưu ảnh bìa" để áp dụng.');
+      } catch (err) {
+        showNotification(err.response?.data?.error || 'Lỗi tải lên ảnh bìa', true);
+      } finally {
+        setUploadingModalCover(false);
+      }
+    };
+    reader.onerror = () => {
+      showNotification('Lỗi khi đọc tệp ảnh', true);
+      setUploadingModalCover(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBookCover = async () => {
+    if (!selectedBookForCover) return;
+    setSavingCover(true);
+    try {
+      await api.put(`/books/${selectedBookForCover.id}`, {
+        coverImage: editCoverUrl.trim() || null,
+      });
+      showNotification(`✅ Đã cập nhật ảnh bìa cho sách "${selectedBookForCover.title}".`);
+      setSelectedBookForCover(null);
+      loadAll();
+    } catch (err) {
+      showNotification(err.response?.data?.error || err.response?.data?.message || 'Lỗi cập nhật ảnh bìa', true);
+    } finally {
+      setSavingCover(false);
     }
   };
 
@@ -788,6 +845,15 @@ export default function ManageBooks() {
                           <i className="fa-solid fa-file-pdf"></i> Tệp online ({allPreviews.length})
                         </button>
 
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0' }}
+                          onClick={() => handleOpenCoverModal(b)}
+                          title="Thay đổi ảnh bìa sách"
+                        >
+                          <i className="fa-solid fa-image"></i> Đổi bìa
+                        </button>
+
                         <button 
                           className="btn btn-danger btn-sm" 
                           onClick={() => handleDeleteBook(b.id)}
@@ -1027,6 +1093,98 @@ export default function ManageBooks() {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setSelectedBookForDocs(null)}>
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL THAY ĐỔI ẢNH BÌA SÁCH */}
+      {selectedBookForCover && (
+        <div className="modal-overlay" onClick={() => setSelectedBookForCover(null)}>
+          <div className="modal-content" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <i className="fa-solid fa-image" style={{ color: '#2563eb' }}></i>
+                Đổi Ảnh Bìa Sách
+              </h3>
+              <button className="modal-close" onClick={() => setSelectedBookForCover(null)}>
+                &times;
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <p style={{ marginTop: 0, color: '#475569', fontSize: '0.92rem' }}>
+                Đầu sách: <strong>{selectedBookForCover.title}</strong>
+              </p>
+
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+                {editCoverUrl ? (
+                  <img
+                    src={getFullFileUrl(editCoverUrl)}
+                    alt="Xem trước ảnh bìa"
+                    style={{ width: '140px', height: '190px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 4px 10px rgba(0,0,0,0.08)' }}
+                  />
+                ) : (
+                  <div style={{ width: '140px', height: '190px', background: '#f1f5f9', borderRadius: '8px', border: '1px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', gap: '8px' }}>
+                    <i className="fa-solid fa-book" style={{ fontSize: '2rem' }}></i>
+                    <span style={{ fontSize: '0.8rem' }}>Chưa có ảnh bìa</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="form-group">
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap' }}>
+                  <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer', margin: 0 }}>
+                    <i className="fa-solid fa-upload"></i>{' '}
+                    {uploadingModalCover ? 'Đang tải lên...' : 'Chọn ảnh từ máy'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={handleModalCoverFileChange}
+                      disabled={uploadingModalCover}
+                    />
+                  </label>
+                  {editCoverUrl && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setEditCoverUrl('')}
+                    >
+                      <i className="fa-solid fa-xmark"></i> Xóa ảnh bìa
+                    </button>
+                  )}
+                </div>
+
+                <label className="form-label">Hoặc nhập đường dẫn ảnh (URL):</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="https://example.com/cover.jpg hoặc /uploads/..."
+                  value={editCoverUrl}
+                  onChange={(e) => setEditCoverUrl(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setSelectedBookForCover(null)}
+                disabled={savingCover}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleSaveBookCover}
+                disabled={savingCover || uploadingModalCover}
+              >
+                <i className="fa-solid fa-floppy-disk"></i>{' '}
+                {savingCover ? 'Đang lưu...' : 'Lưu ảnh bìa'}
               </button>
             </div>
           </div>

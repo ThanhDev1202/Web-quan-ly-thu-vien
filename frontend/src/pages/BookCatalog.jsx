@@ -64,11 +64,6 @@ export default function BookCatalog() {
           <p style={{ color: '#64748b', marginTop: '4px' }}>
             Tra cứu thông tin danh mục, đọc thử trực tuyến và tải tài liệu sách điện tử
           </p>
-          <div className="tech-pill-container">
-            <span className="tech-pill"><i className="fa-solid fa-sparkles"></i> AI Assistant Ready</span>
-            <span className="tech-pill tech-pill-bc"><i className="fa-solid fa-link"></i> Blockchain Ledger Ready</span>
-            <span className="tech-pill tech-pill-hqc"><i className="fa-solid fa-shield-halved"></i> Post-Quantum HQC Encrypted</span>
-          </div>
         </div>
       </div>
 

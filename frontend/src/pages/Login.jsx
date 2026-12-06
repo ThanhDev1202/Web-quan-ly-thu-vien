@@ -4,7 +4,7 @@ import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -17,7 +17,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const res = await api.post('/auth/login', { email, password });
+      const res = await api.post('/auth/login', { username, password });
       login(res.data.token);
       navigate('/');
     } catch (err) {
@@ -49,13 +49,13 @@ export default function Login() {
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label">Email:</label>
+            <label className="form-label">Tên đăng nhập (Username):</label>
             <input 
-              type="email" 
+              type="text" 
               className="form-control" 
-              placeholder="example@library.com" 
-              value={email} 
-              onChange={e => setEmail(e.target.value)} 
+              placeholder="Nhập tên đăng nhập..." 
+              value={username} 
+              onChange={e => setUsername(e.target.value)} 
               required 
             />
           </div>
