@@ -1,5 +1,5 @@
 
-const { BookPreview } = require('../models');
+const { BookPreview, sequelize } = require('../models');
 const { createAuditLog } = require('./audit.service');
 
 /**
@@ -13,12 +13,14 @@ function createError(message, statusCode) {
 
 /**
  * Helper: Create audit entry
+ * Supports transaction when provided.
  */
-function createAuditEntry(userId, action, description) {
+function createAuditEntry(userId, action, description, transaction) {
   return createAuditLog({
     userId,
     action,
     description,
+    transaction,
   });
 }
 
@@ -38,29 +40,51 @@ async function getPreviewsByBookId(bookId) {
 /**
  * Add book preview document
  */
-async function createPreview({ bookId, fileUrl, fileType, status }, userId) {
+async function createPreview(
+  { bookId, fileUrl, fileType, status },
+  userId
+) {
   let preview;
 
   try {
-    if (!bookId || !fileUrl) {
-      throw createError(
-        'bookId và fileUrl là bắt buộc',
-        400
-      );
-    }
+    preview = await sequelize.transaction(async (transaction) => {
 
-    // Create preview document
-    preview = await BookPreview.create({
-      bookId,
-      fileUrl,
-      fileType: fileType ||
-        (fileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
-      status: status || 'active',
+      // Validate input
+      if (
+        !bookId ||
+        typeof fileUrl !== 'string' ||
+        !fileUrl.trim()
+      ) {
+        throw createError(
+          'bookId và fileUrl là bắt buộc',
+          400
+        );
+      }
+
+      // Create preview document
+      const newPreview = await BookPreview.create({
+        bookId,
+        fileUrl: fileUrl.trim(),
+        fileType: fileType ||
+          (fileUrl.toLowerCase().endsWith('.epub') ? 'epub' : 'pdf'),
+        status: status || 'active',
+      }, { transaction });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        userId,
+        'preview_create',
+        `Successfully created preview ID ${newPreview.id} for book ID ${bookId}. File type: ${newPreview.fileType}`,
+        transaction
+      );
+
+      return newPreview;
     });
 
   } catch (error) {
 
-    // Create failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         userId,
@@ -74,17 +98,6 @@ async function createPreview({ bookId, fileUrl, fileType, status }, userId) {
     throw error;
   }
 
-  // Create successful -> Write success audit
-  try {
-    await createAuditEntry(
-      userId,
-      'preview_create',
-      `Successfully created preview ID ${preview.id} for book ID ${bookId}. File type: ${preview.fileType}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
-  }
-
   return preview;
 }
 
@@ -92,25 +105,41 @@ async function createPreview({ bookId, fileUrl, fileType, status }, userId) {
  * Delete book preview
  */
 async function deletePreview(id, userId) {
-  let preview;
-
   try {
-    // Find preview
-    preview = await BookPreview.findByPk(id);
+    await sequelize.transaction(async (transaction) => {
 
-    if (!preview) {
-      throw createError(
-        'Không tìm thấy tài liệu xem trước',
-        404
+      // Find and lock preview
+      const preview = await BookPreview.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (!preview) {
+        throw createError(
+          'Không tìm thấy tài liệu xem trước',
+          404
+        );
+      }
+
+      const bookId = preview.bookId;
+      const fileType = preview.fileType;
+
+      // Delete preview
+      await preview.destroy({ transaction });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        userId,
+        'preview_delete',
+        `Successfully deleted preview ID ${id} for book ID ${bookId}. File type: ${fileType}`,
+        transaction
       );
-    }
-
-    // Delete preview
-    await preview.destroy();
+    });
 
   } catch (error) {
 
-    // Delete failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         userId,
@@ -122,17 +151,6 @@ async function deletePreview(id, userId) {
     }
 
     throw error;
-  }
-
-  // Delete successful -> Write success audit
-  try {
-    await createAuditEntry(
-      userId,
-      'preview_delete',
-      `Successfully deleted preview ID ${id} for book ID ${preview.bookId}. File type: ${preview.fileType}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return {

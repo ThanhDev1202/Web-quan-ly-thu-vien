@@ -14,12 +14,14 @@ function createError(message, statusCode) {
 
 /**
  * Helper: Create audit entry
+ * Supports transaction when provided.
  */
-function createAuditEntry(userId, action, description) {
+function createAuditEntry(userId, action, description, transaction) {
   return createAuditLog({
     userId,
     action,
     description,
+    transaction,
   });
 }
 
@@ -108,7 +110,7 @@ async function requestBorrow({ userId, copyId, dueDate }) {
       }
 
       // Create borrow request
-      return await BorrowRecord.create({
+      const newRecord = await BorrowRecord.create({
         userId,
         copyId,
         librarianId: null,
@@ -117,6 +119,15 @@ async function requestBorrow({ userId, copyId, dueDate }) {
         status: 'pending',
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        userId,
+        'borrow_request',
+        `Successfully requested to borrow copy ID ${copyId}. Borrow record ID: ${newRecord.id}`,
+        transaction
+      );
+
+      return newRecord;
     });
 
   } catch (error) {
@@ -133,17 +144,6 @@ async function requestBorrow({ userId, copyId, dueDate }) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      userId,
-      'borrow_request',
-      `Successfully requested to borrow copy ID ${copyId}. Borrow record ID: ${borrowRecord.id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return borrowRecord;
@@ -194,6 +194,14 @@ async function approveBorrow(id, librarianId) {
         librarianId,
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        librarianId,
+        'borrow_approve',
+        `Successfully approved borrow record ID ${id}`,
+        transaction
+      );
+
       return record;
     });
 
@@ -211,17 +219,6 @@ async function approveBorrow(id, librarianId) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      librarianId,
-      'borrow_approve',
-      `Successfully approved borrow record ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return record;
@@ -280,6 +277,14 @@ async function rejectBorrow(id, librarianId) {
         librarianId,
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        librarianId,
+        'borrow_reject',
+        `Successfully rejected borrow record ID ${id}`,
+        transaction
+      );
+
       return record;
     });
 
@@ -297,17 +302,6 @@ async function rejectBorrow(id, librarianId) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      librarianId,
-      'borrow_reject',
-      `Successfully rejected borrow record ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return record;
@@ -343,6 +337,14 @@ async function cancelBorrow(id, userId) {
         status: 'cancelled',
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        userId,
+        'borrow_cancel',
+        `Successfully cancelled borrow record ID ${id}`,
+        transaction
+      );
+
       return record;
     });
 
@@ -360,17 +362,6 @@ async function cancelBorrow(id, userId) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      userId,
-      'borrow_cancel',
-      `Successfully cancelled borrow record ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return record;
@@ -419,6 +410,14 @@ async function confirmHandover(id, librarianId) {
         librarianId,
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        librarianId,
+        'borrow_handover',
+        `Successfully confirmed handover for borrow record ID ${id}`,
+        transaction
+      );
+
       return record;
     });
 
@@ -436,17 +435,6 @@ async function confirmHandover(id, librarianId) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      librarianId,
-      'borrow_handover',
-      `Successfully confirmed handover for borrow record ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return record;
@@ -527,6 +515,14 @@ async function returnCopy(id, { userId, userRole }) {
         returnDate: new Date(),
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        userId,
+        'borrow_return',
+        `Successfully returned borrow record ID ${id}`,
+        transaction
+      );
+
       return record;
     });
 
@@ -544,17 +540,6 @@ async function returnCopy(id, { userId, userRole }) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      userId,
-      'borrow_return',
-      `Successfully returned borrow record ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return record;
@@ -676,6 +661,14 @@ async function extendBorrow(id, newDueDate, userId) {
         dueDate: date,
       }, { transaction });
 
+      // Success audit shares the same transaction
+      await createAuditEntry(
+        userId,
+        'borrow_extend',
+        `Successfully extended due date for borrow record ID ${id}`,
+        transaction
+      );
+
       return record;
     });
 
@@ -693,17 +686,6 @@ async function extendBorrow(id, newDueDate, userId) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      userId,
-      'borrow_extend',
-      `Successfully extended due date for borrow record ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return record;

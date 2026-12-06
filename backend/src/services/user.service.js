@@ -34,12 +34,14 @@ function validateUserId(id) {
 
 /**
  * Helper: Create audit entry
+ * Supports transaction when provided.
  */
-function createAuditEntry(userId, action, description) {
+function createAuditEntry(userId, action, description, transaction) {
   return createAuditLog({
     userId,
     action,
     description,
+    transaction,
   });
 }
 
@@ -119,83 +121,98 @@ async function createUser({
   let createdUser;
 
   try {
-    const allowedRoles = ALLOWED_CREATE_ROLES;
+    createdUser = await sequelize.transaction(async (transaction) => {
 
-    if (!allowedRoles.includes(role)) {
-      throw createError(
-        'Admin chỉ có thể tạo tài khoản librarian hoặc admin.',
-        400
+      // Validate role
+      if (!ALLOWED_CREATE_ROLES.includes(role)) {
+        throw createError(
+          'Role không hợp lệ. Chỉ chấp nhận admin, librarian hoặc reader.',
+          400
+        );
+      }
+
+      const normalizedUsername =
+        typeof username === 'string' ? username.trim() : '';
+
+      const normalizedEmail =
+        typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+      const normalizedFullName =
+        typeof fullName === 'string' ? fullName.trim() : '';
+
+      if (
+        !normalizedUsername ||
+        !normalizedEmail ||
+        typeof password !== 'string' ||
+        !password ||
+        !normalizedFullName
+      ) {
+        throw createError(
+          'Vui lòng điền đầy đủ: username, email, mật khẩu và họ tên.',
+          400
+        );
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        throw createError('Email không hợp lệ.', 400);
+      }
+
+      // Check duplicate username
+      const existingUsername = await User.findOne({
+        where: { username: normalizedUsername },
+        transaction,
+      });
+
+      if (existingUsername) {
+        throw createError('Tên đăng nhập đã tồn tại.', 409);
+      }
+
+      // Check duplicate email
+      const existingEmail = await User.findOne({
+        where: { email: normalizedEmail },
+        transaction,
+      });
+
+      if (existingEmail) {
+        throw createError('Email đã được sử dụng.', 409);
+      }
+
+      // Create user
+      const user = await User.create({
+        username: normalizedUsername,
+        email: normalizedEmail,
+        passwordHash: password,
+        fullName: normalizedFullName,
+        phone,
+        role,
+        status: 'active',
+      }, { transaction });
+
+      const result = {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        fullName: user.fullName,
+        phone: user.phone,
+        role: user.role,
+        status: user.status,
+      };
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        currentUserId,
+        'user_create',
+        `Successfully created user "${user.username}". User ID: ${user.id}. Role: ${user.role}`,
+        transaction
       );
-    }
 
-    const normalizedUsername =
-      typeof username === 'string' ? username.trim() : '';
-
-    const normalizedEmail =
-      typeof email === 'string' ? email.trim().toLowerCase() : '';
-
-    const normalizedFullName =
-      typeof fullName === 'string' ? fullName.trim() : '';
-
-    if (
-      !normalizedUsername ||
-      !normalizedEmail ||
-      typeof password !== 'string' ||
-      !password ||
-      !normalizedFullName
-    ) {
-      throw createError(
-        'Vui lòng điền đầy đủ: username, email, mật khẩu và họ tên.',
-        400
-      );
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      throw createError('Email không hợp lệ.', 400);
-    }
-
-    // Check duplicate username
-    const existingUsername = await User.findOne({
-      where: { username: normalizedUsername },
+      return result;
     });
-
-    if (existingUsername) {
-      throw createError('Tên đăng nhập đã tồn tại.', 409);
-    }
-
-    // Check duplicate email
-    const existingEmail = await User.findOne({
-      where: { email: normalizedEmail },
-    });
-
-    if (existingEmail) {
-      throw createError('Email đã được sử dụng.', 409);
-    }
-
-    // Create user
-    const user = await User.create({
-      username: normalizedUsername,
-      email: normalizedEmail,
-      passwordHash: password,
-      fullName: normalizedFullName,
-      phone,
-      role,
-      status: 'active',
-    });
-
-    createdUser = {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      fullName: user.fullName,
-      phone: user.phone,
-      role: user.role,
-      status: user.status,
-    };
 
   } catch (error) {
 
-    // Create failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         currentUserId,
@@ -215,17 +232,6 @@ async function createUser({
     }
 
     throw error;
-  }
-
-  // Create successful -> Write success audit
-  try {
-    await createAuditEntry(
-      currentUserId,
-      'user_create',
-      `Successfully created user "${createdUser.username}". User ID: ${createdUser.id}. Role: ${createdUser.role}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return createdUser;
@@ -275,17 +281,28 @@ async function toggleUserStatus(id, currentUserId) {
         { transaction }
       );
 
-      return {
+      const response = {
         message: `Tài khoản "${user.username}" đã được ${
           newStatus === 'locked' ? 'khóa' : 'mở khóa'
         } thành công.`,
         status: newStatus,
       };
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        currentUserId,
+        'user_status_changed',
+        `Successfully changed status of user ID ${id} to "${newStatus}"`,
+        transaction
+      );
+
+      return response;
     });
 
   } catch (error) {
 
     // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         currentUserId,
@@ -297,17 +314,6 @@ async function toggleUserStatus(id, currentUserId) {
     }
 
     throw error;
-  }
-
-  // Transaction successful -> COMMIT
-  try {
-    await createAuditEntry(
-      currentUserId,
-      'user_status_changed',
-      `Successfully changed status of user ID ${id} to "${result.status}"`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return result;
@@ -329,7 +335,6 @@ async function toggleUserStatus(id, currentUserId) {
  */
 async function updateUser(id, updateData, currentUser) {
   let result;
-  let updatedFields = [];
 
   try {
     const userId = validateUserId(id);
@@ -341,144 +346,162 @@ async function updateUser(id, updateData, currentUser) {
       throw createError('Forbidden', 403);
     }
 
-    const user = await User.findByPk(userId);
+    result = await sequelize.transaction(async (transaction) => {
 
-    if (!user) {
-      throw createError('Không tìm thấy người dùng.', 404);
-    }
-
-    // Only accept explicitly allowed fields
-    const allowedFields = [
-      'username',
-      'email',
-      'fullName',
-      'phone',
-    ];
-
-    const data = {};
-
-    for (const field of allowedFields) {
-      if (updateData[field] !== undefined) {
-        data[field] = updateData[field];
-      }
-    }
-
-    // Only Admin can update role and status
-    if (isAdmin) {
-      if (updateData.role !== undefined) {
-        if (!ALLOWED_ROLES.includes(updateData.role)) {
-          throw createError('Role không hợp lệ.', 400);
-        }
-
-        data.role = updateData.role;
-      }
-
-      if (updateData.status !== undefined) {
-        if (!ALLOWED_STATUSES.includes(updateData.status)) {
-          throw createError('Status không hợp lệ.', 400);
-        }
-
-        data.status = updateData.status;
-      }
-
-    } else if (
-      updateData.role !== undefined ||
-      updateData.status !== undefined
-    ) {
-      throw createError(
-        'Bạn không có quyền thay đổi role hoặc status.',
-        403
-      );
-    }
-
-    // Prevent an Admin from changing their own role/status
-    if (
-      isOwnAccount &&
-      (data.role !== undefined || data.status !== undefined)
-    ) {
-      throw createError(
-        'Không thể thay đổi role hoặc status của chính mình.',
-        400
-      );
-    }
-
-    if (Object.keys(data).length === 0) {
-      throw createError(
-        'Không có thông tin hợp lệ để cập nhật.',
-        400
-      );
-    }
-
-    // Normalize and validate fields
-    if (data.username !== undefined) {
-      if (
-        typeof data.username !== 'string' ||
-        !data.username.trim()
-      ) {
-        throw createError('Username không hợp lệ.', 400);
-      }
-
-      data.username = data.username.trim();
-
-      const existingUsername = await User.findOne({
-        where: {
-          username: data.username,
-          id: { [Op.ne]: userId },
-        },
+      // Find and lock user before updating
+      const user = await User.findByPk(userId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
       });
 
-      if (existingUsername) {
-        throw createError('Tên đăng nhập đã tồn tại.', 409);
-      }
-    }
-
-    if (data.email !== undefined) {
-      if (typeof data.email !== 'string') {
-        throw createError('Email không hợp lệ.', 400);
+      if (!user) {
+        throw createError('Không tìm thấy người dùng.', 404);
       }
 
-      data.email = data.email.trim().toLowerCase();
+      // Only accept explicitly allowed fields
+      const allowedFields = [
+        'username',
+        'email',
+        'fullName',
+        'phone',
+      ];
 
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-        throw createError('Email không hợp lệ.', 400);
+      const data = {};
+
+      for (const field of allowedFields) {
+        if (updateData[field] !== undefined) {
+          data[field] = updateData[field];
+        }
       }
 
-      const existingEmail = await User.findOne({
-        where: {
-          email: data.email,
-          id: { [Op.ne]: userId },
-        },
-      });
+      // Only Admin can update role and status
+      if (isAdmin) {
+        if (updateData.role !== undefined) {
+          if (!ALLOWED_ROLES.includes(updateData.role)) {
+            throw createError('Role không hợp lệ.', 400);
+          }
 
-      if (existingEmail) {
-        throw createError('Email đã được sử dụng.', 409);
-      }
-    }
+          data.role = updateData.role;
+        }
 
-    if (data.fullName !== undefined) {
-      if (
-        typeof data.fullName !== 'string' ||
-        !data.fullName.trim()
+        if (updateData.status !== undefined) {
+          if (!ALLOWED_STATUSES.includes(updateData.status)) {
+            throw createError('Status không hợp lệ.', 400);
+          }
+
+          data.status = updateData.status;
+        }
+
+      } else if (
+        updateData.role !== undefined ||
+        updateData.status !== undefined
       ) {
-        throw createError('Họ tên không hợp lệ.', 400);
+        throw createError(
+          'Bạn không có quyền thay đổi role hoặc status.',
+          403
+        );
       }
 
-      data.fullName = data.fullName.trim();
-    }
+      // Prevent an Admin from changing their own role/status
+      if (
+        isOwnAccount &&
+        (data.role !== undefined || data.status !== undefined)
+      ) {
+        throw createError(
+          'Không thể thay đổi role hoặc status của chính mình.',
+          400
+        );
+      }
 
-    // Save fields for audit description
-    updatedFields = Object.keys(data);
+      if (Object.keys(data).length === 0) {
+        throw createError(
+          'Không có thông tin hợp lệ để cập nhật.',
+          400
+        );
+      }
 
-    // Update user
-    await user.update(data);
+      // Normalize and validate fields
+      if (data.username !== undefined) {
+        if (
+          typeof data.username !== 'string' ||
+          !data.username.trim()
+        ) {
+          throw createError('Username không hợp lệ.', 400);
+        }
 
-    result = {
-      message: 'Cập nhật thông tin thành công.',
-    };
+        data.username = data.username.trim();
+
+        const existingUsername = await User.findOne({
+          where: {
+            username: data.username,
+            id: { [Op.ne]: userId },
+          },
+          transaction,
+        });
+
+        if (existingUsername) {
+          throw createError('Tên đăng nhập đã tồn tại.', 409);
+        }
+      }
+
+      if (data.email !== undefined) {
+        if (typeof data.email !== 'string') {
+          throw createError('Email không hợp lệ.', 400);
+        }
+
+        data.email = data.email.trim().toLowerCase();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+          throw createError('Email không hợp lệ.', 400);
+        }
+
+        const existingEmail = await User.findOne({
+          where: {
+            email: data.email,
+            id: { [Op.ne]: userId },
+          },
+          transaction,
+        });
+
+        if (existingEmail) {
+          throw createError('Email đã được sử dụng.', 409);
+        }
+      }
+
+      if (data.fullName !== undefined) {
+        if (
+          typeof data.fullName !== 'string' ||
+          !data.fullName.trim()
+        ) {
+          throw createError('Họ tên không hợp lệ.', 400);
+        }
+
+        data.fullName = data.fullName.trim();
+      }
+
+      // Save fields for audit description
+      const updatedFields = Object.keys(data);
+
+      // Update user
+      await user.update(data, { transaction });
+
+      // Success audit: same transaction
+      await createAuditEntry(
+        currentUser.id,
+        'user_update',
+        `Successfully updated user ID ${id}. Updated fields: ${updatedFields.join(', ')}`,
+        transaction
+      );
+
+      return {
+        message: 'Cập nhật thông tin thành công.',
+      };
+    });
 
   } catch (error) {
 
-    // Update failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         currentUser?.id,
@@ -497,17 +520,6 @@ async function updateUser(id, updateData, currentUser) {
     }
 
     throw error;
-  }
-
-  // Update successful -> Write success audit
-  try {
-    await createAuditEntry(
-      currentUser.id,
-      'user_update',
-      `Successfully updated user ID ${id}. Updated fields: ${updatedFields.join(', ')}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return result;
@@ -529,17 +541,38 @@ async function deleteUser(id, currentUserId) {
       );
     }
 
-    const user = await User.findByPk(userId);
+    await sequelize.transaction(async (transaction) => {
 
-    if (!user) {
-      throw createError('Không tìm thấy người dùng.', 404);
-    }
+      // Find and lock user before deleting
+      const user = await User.findByPk(userId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
 
-    await user.destroy();
+      if (!user) {
+        throw createError('Không tìm thấy người dùng.', 404);
+      }
+
+      const username = user.username;
+
+      // Delete user
+      await user.destroy({ transaction });
+
+      // Success audit: same transaction
+      // Use currentUserId because the deleted user's account
+      // must not be used as the audit actor.
+      await createAuditEntry(
+        currentUserId,
+        'user_delete',
+        `Successfully deleted user "${username}". User ID: ${userId}`,
+        transaction
+      );
+    });
 
   } catch (error) {
 
-    // Delete failed -> Write failure audit
+    // Transaction failed -> ROLLBACK
+    // Write failure audit outside transaction
     try {
       await createAuditEntry(
         currentUserId,
@@ -551,17 +584,6 @@ async function deleteUser(id, currentUserId) {
     }
 
     throw error;
-  }
-
-  // Delete successful -> Write success audit
-  try {
-    await createAuditEntry(
-      currentUserId,
-      'user_delete',
-      `Successfully deleted user ID ${id}`
-    );
-  } catch (auditError) {
-    console.error('Failed to save audit log:', auditError);
   }
 
   return {
