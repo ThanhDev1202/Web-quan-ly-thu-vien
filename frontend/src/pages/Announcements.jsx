@@ -5,9 +5,33 @@ import { useAuth } from '../context/AuthContext';
 
 const fmt = (d) => (d ? new Date(d).toLocaleString('vi-VN') : '');
 
+const URL_REGEX = /(https?:\/\/[^\s]+)/g;
+
+function renderContentWithLinks(text) {
+  if (!text) return null;
+  const parts = String(text).split(URL_REGEX);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\/[^\s]+$/.test(part)) {
+      return (
+        <a
+          key={idx}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}
+        >
+          {part}
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 function Composer({ onCreated }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,8 +63,12 @@ function Composer({ onCreated }) {
     setSaving(true);
     setErr('');
     try {
-      await api.post('/announcements', { title, content, imageUrl: imageUrl || null });
-      setTitle(''); setContent(''); setImageUrl('');
+      const trimmedLink = linkUrl.trim();
+      const finalContent = trimmedLink
+        ? `${content.trim()}\n\nLiên kết: ${trimmedLink}`
+        : content;
+      await api.post('/announcements', { title, content: finalContent, imageUrl: imageUrl || null });
+      setTitle(''); setContent(''); setLinkUrl(''); setImageUrl('');
       onCreated();
     } catch (ex) {
       setErr(ex.response?.data?.error || 'Đăng thông báo thất bại');
@@ -55,8 +83,16 @@ function Composer({ onCreated }) {
       {err && <div style={{ background: '#fee2e2', color: '#991b1b', padding: 8, borderRadius: 8, marginBottom: 10 }}>{err}</div>}
       <input className="form-control" placeholder="Tiêu đề" value={title} maxLength={255}
         onChange={(e) => setTitle(e.target.value)} required style={{ marginBottom: 10 }} />
-      <textarea className="form-control" placeholder="Nội dung thông báo..." rows={5} value={content}
+      <textarea className="form-control" placeholder="Nội dung thông báo (có thể dán trực tiếp đường dẫn https://...)..." rows={5} value={content}
         onChange={(e) => setContent(e.target.value)} required style={{ marginBottom: 10 }} />
+      <input
+        type="url"
+        className="form-control"
+        placeholder="Đường dẫn liên kết đính kèm (tùy chọn, VD: https://...)"
+        value={linkUrl}
+        onChange={(e) => setLinkUrl(e.target.value)}
+        style={{ marginBottom: 10 }}
+      />
       <div style={{ marginBottom: 10 }}>
         <input type="file" accept="image/*" onChange={pickImage} disabled={uploading} />
         {uploading && <small> Đang tải ảnh...</small>}
@@ -103,8 +139,23 @@ export function AnnouncementDetail() {
         <article className="card" style={{ padding: 24, marginTop: 12 }}>
           <h2 style={{ marginTop: 0 }}>{a.title}</h2>
           <small style={{ color: '#64748b' }}>{fmt(a.createdAt)}{a.author ? ` · ${a.author}` : ''}</small>
-          {a.imageUrl && <img src={getFullFileUrl(a.imageUrl)} alt="" style={{ width: '100%', borderRadius: 10, margin: '14px 0' }} />}
-          <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, marginTop: 12 }}>{a.content}</div>
+          {a.imageUrl && (
+            <img
+              src={getFullFileUrl(a.imageUrl)}
+              alt=""
+              style={{
+                maxWidth: '100%',
+                maxHeight: 360,
+                objectFit: 'contain',
+                borderRadius: 10,
+                margin: '14px auto',
+                display: 'block',
+              }}
+            />
+          )}
+          <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7, marginTop: 12 }}>
+            {renderContentWithLinks(a.content)}
+          </div>
           {isStaff && (
             <button className="btn btn-secondary btn-sm" style={{ color: '#ef4444', marginTop: 18 }} onClick={remove}>
               <i className="fa-solid fa-trash"></i> Xoá thông báo

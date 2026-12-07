@@ -56,6 +56,11 @@ export default function ManageBooks() {
   const [uploadingModalCover, setUploadingModalCover] = useState(false);
   const [savingCover, setSavingCover] = useState(false);
 
+  // Filter State for Book List
+  const [bookSearch, setBookSearch] = useState('');
+  const [filterCategory, setFilterCategory] = useState('');
+  const [filterExtra, setFilterExtra] = useState('');
+
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -417,6 +422,33 @@ export default function ManageBooks() {
     }
   };
 
+  // Filtered books for table
+  const filteredBooks = books.filter((b) => {
+    const q = bookSearch.trim().toLowerCase();
+    const matchSearch =
+      !q ||
+      (b.title && b.title.toLowerCase().includes(q)) ||
+      (b.isbn && b.isbn.toLowerCase().includes(q)) ||
+      (b.publisher && b.publisher.toLowerCase().includes(q));
+
+    const matchCategory =
+      !filterCategory || String(b.categoryId) === String(filterCategory);
+
+    const allCopies = b.BookCopies || [];
+    const avail = allCopies.filter((c) => c.status === 'available').length;
+    const allPreviews = b.BookPreviews || [];
+
+    let matchExtra = true;
+    if (filterExtra === 'has_cover') matchExtra = Boolean(b.coverImage);
+    else if (filterExtra === 'no_cover') matchExtra = !b.coverImage;
+    else if (filterExtra === 'has_docs') matchExtra = allPreviews.length > 0;
+    else if (filterExtra === 'no_docs') matchExtra = allPreviews.length === 0;
+    else if (filterExtra === 'available') matchExtra = avail > 0;
+    else if (filterExtra === 'out_of_stock') matchExtra = avail === 0;
+
+    return matchSearch && matchCategory && matchExtra;
+  });
+
   // Helper preview for Range mode
   const getPreviewCodes = () => {
     if (copyMode !== 'range' || !batchData.prefix.trim()) return [];
@@ -737,8 +769,58 @@ export default function ManageBooks() {
         <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <h3 style={{ margin: 0, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <i className="fa-solid fa-books" style={{ color: '#2563eb' }}></i>
-            Danh sách đầu sách, bản sao & tài liệu online ({books.length})
+            Danh sách đầu sách, bản sao & tài liệu online ({filteredBooks.length}/{books.length})
           </h3>
+        </div>
+
+        {/* Bộ lọc danh sách sách */}
+        <div style={{ padding: '14px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="text"
+            className="form-control"
+            style={{ flex: '2', minWidth: '200px' }}
+            placeholder="Tìm theo tiêu đề, ISBN, NXB..."
+            value={bookSearch}
+            onChange={(e) => setBookSearch(e.target.value)}
+          />
+          <select
+            className="form-control"
+            style={{ flex: '1', minWidth: '160px' }}
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+          >
+            <option value="">Tất cả thể loại</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <select
+            className="form-control"
+            style={{ flex: '1', minWidth: '170px' }}
+            value={filterExtra}
+            onChange={(e) => setFilterExtra(e.target.value)}
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="has_cover">Đã có ảnh bìa</option>
+            <option value="no_cover">Chưa có ảnh bìa</option>
+            <option value="has_docs">Có tệp online</option>
+            <option value="no_docs">Chưa có tệp online</option>
+            <option value="available">Còn bản sao rảnh</option>
+            <option value="out_of_stock">Hết bản sao rảnh</option>
+          </select>
+          {(bookSearch || filterCategory || filterExtra) && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setBookSearch('');
+                setFilterCategory('');
+                setFilterExtra('');
+              }}
+            >
+              Xóa lọc
+            </button>
+          )}
         </div>
 
         <table>
@@ -754,14 +836,16 @@ export default function ManageBooks() {
             </tr>
           </thead>
           <tbody>
-            {books.length === 0 ? (
+            {filteredBooks.length === 0 ? (
               <tr>
                 <td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
-                  Chưa có đầu sách nào trong hệ thống. Hãy thêm sách mới ở form phía trên.
+                  {books.length === 0
+                    ? 'Chưa có đầu sách nào trong hệ thống. Hãy thêm sách mới ở form phía trên.'
+                    : 'Không tìm thấy đầu sách nào phù hợp với bộ lọc.'}
                 </td>
               </tr>
             ) : (
-              books.map(b => {
+              filteredBooks.map(b => {
                 const allCopies = b.BookCopies || [];
                 const total = allCopies.length;
                 const avail = allCopies.filter(c => c.status === 'available').length;
@@ -833,7 +917,7 @@ export default function ManageBooks() {
                           onClick={() => handleViewCopies(b)}
                           title="Xem chi tiết các bản sao vật lý"
                         >
-                          <i className="fa-solid fa-list-check"></i> Bản sao ({total})
+                          Bản sao ({total})
                         </button>
 
                         <button
@@ -842,7 +926,7 @@ export default function ManageBooks() {
                           onClick={() => handleOpenDocsModal(b)}
                           title="Quản lý tài liệu xem trước online (PDF/EPUB)"
                         >
-                          <i className="fa-solid fa-file-pdf"></i> Tệp online ({allPreviews.length})
+                          Tệp online ({allPreviews.length})
                         </button>
 
                         <button
@@ -851,7 +935,7 @@ export default function ManageBooks() {
                           onClick={() => handleOpenCoverModal(b)}
                           title="Thay đổi ảnh bìa sách"
                         >
-                          <i className="fa-solid fa-image"></i> Đổi bìa
+                          Đổi bìa
                         </button>
 
                         <button 
@@ -859,7 +943,7 @@ export default function ManageBooks() {
                           onClick={() => handleDeleteBook(b.id)}
                           title="Xóa đầu sách này"
                         >
-                          <i className="fa-solid fa-trash"></i>
+                          Xóa
                         </button>
                       </div>
                     </td>
@@ -1101,14 +1185,17 @@ export default function ManageBooks() {
 
       {/* MODAL THAY ĐỔI ẢNH BÌA SÁCH */}
       {selectedBookForCover && (
-        <div className="modal-overlay" onClick={() => setSelectedBookForCover(null)}>
+        <div className="modal-backdrop" onClick={() => setSelectedBookForCover(null)}>
           <div className="modal-content" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <i className="fa-solid fa-image" style={{ color: '#2563eb' }}></i>
-                Đổi Ảnh Bìa Sách
-              </h3>
-              <button className="modal-close" onClick={() => setSelectedBookForCover(null)}>
+              <div className="modal-title">
+                <span>Đổi Ảnh Bìa Sách: "{selectedBookForCover.title}"</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBookForCover(null)}
+                style={{ background: 'none', border: 'none', fontSize: '1.2rem', color: '#64748b', cursor: 'pointer' }}
+              >
                 &times;
               </button>
             </div>

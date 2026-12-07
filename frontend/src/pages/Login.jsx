@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -76,10 +76,6 @@ export default function Login() {
             {loading ? 'Đang xử lý...' : 'Đăng Nhập'}
           </button>
         </form>
-
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.88rem', color: '#64748b' }}>
-          Chưa có tài khoản? <Link to="/register" style={{ fontWeight: '600' }}>Đăng ký ngay</Link>
-        </p>
       </div>
     </div>
   );

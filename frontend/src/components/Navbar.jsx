@@ -10,8 +10,10 @@ export default function Navbar() {
 
   const [approvedList, setApprovedList] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [seenIds, setSeenIds] = useState([]);
   const notifRef = useRef(null);
+  const accountRef = useRef(null);
 
   const storageKey = user?.id ? `seen_approved_borrows_${user.id}` : null;
   const annKey = user?.id ? `seen_announcements_${user.id}` : null;
@@ -75,6 +77,9 @@ export default function Navbar() {
       if (notifRef.current && !notifRef.current.contains(e.target)) {
         setNotifOpen(false);
       }
+      if (accountRef.current && !accountRef.current.contains(e.target)) {
+        setAccountOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -107,51 +112,49 @@ export default function Navbar() {
 
   const handleLogout = () => {
     setNotifOpen(false);
+    setAccountOpen(false);
     logout();
     navigate('/login');
   };
 
   return (
     <nav className="navbar">
-      <Link to="/" className="navbar-brand">
-        <i className="fa-solid fa-book-bookmark"></i>
-        <span>Smart Library</span>
-      </Link>
-
+      <div className="navbar-spacer" aria-hidden="true" />
       <div className="navbar-links">
         <Link to="/">
-          <i className="fa-solid fa-compass"></i> Tra cứu sách
+          Tra cứu
         </Link>
+
+        {!isAuthenticated && (
+          <Link to="/about">
+            Giới thiệu
+          </Link>
+        )}
 
         {isAuthenticated && (
           <>
             {user?.role === 'reader' && (
               <Link to="/my-borrows">
-                <i className="fa-solid fa-book-open-reader"></i> Mượn sách & lịch sử
+                Mượn sách & lịch sử
               </Link>
             )}
 
             <Link to="/announcements">
-              <i className="fa-solid fa-bullhorn"></i> Thông báo chung
+              Thông báo
             </Link>
 
             <Link to="/feedbacks">
-              <i className="fa-solid fa-comment-dots"></i>{' '}
-              {user?.role === 'reader' ? 'Gửi phản ánh' : 'Phản ánh độc giả'}
-            </Link>
-
-            <Link to="/change-password">
-              <i className="fa-solid fa-user-gear"></i> Tài khoản & Mật khẩu
+              Phản ánh
             </Link>
 
             {(user?.role === 'admin' || user?.role === 'librarian') && (
               <>
                 <Link to="/manage-books">
-                  <i className="fa-solid fa-book-medical"></i> Quản lý sách
+                  Quản lý sách
                 </Link>
 
                 <Link to="/manage-borrows">
-                  <i className="fa-solid fa-clipboard-check"></i> Duyệt mượn/trả
+                  Duyệt mượn/trả
                 </Link>
               </>
             )}
@@ -159,15 +162,19 @@ export default function Navbar() {
             {user?.role === 'admin' && (
               <>
                 <Link to="/admin/users">
-                  <i className="fa-solid fa-users-gear"></i> Quản lý tài khoản
+                  Quản lý tài khoản
                 </Link>
 
                 <Link to="/admin/ai">
-                  <i className="fa-solid fa-brain"></i> Tri thức AI
+                  Tri thức AI
                 </Link>
 
                 <Link to="/audit-logs">
-                  <i className="fa-solid fa-shield-halved"></i> Nhật ký hệ thống
+                  Nhật ký hệ thống
+                </Link>
+
+                <Link to="/admin/theme">
+                  Giao diện
                 </Link>
               </>
             )}
@@ -175,7 +182,7 @@ export default function Navbar() {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <div className="navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px', justifySelf: 'end' }}>
         {isAuthenticated ? (
           <>
             {user?.role === 'reader' && (
@@ -329,31 +336,103 @@ export default function Navbar() {
               </div>
             )}
 
-            <div className="user-badge">
-              <i className="fa-solid fa-user-circle" style={{ fontSize: '1.1rem' }}></i>
-              <span className={`role-tag role-${user?.role || 'reader'}`}>
-                {user?.role}
-              </span>
-            </div>
+            <div ref={accountRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="user-badge"
+                onClick={() => {
+                  setAccountOpen((prev) => !prev);
+                  setNotifOpen(false);
+                }}
+                style={{
+                  cursor: 'pointer',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  background: 'rgba(255, 255, 255, 0.12)',
+                  color: '#fff',
+                }}
+                title="Tài khoản"
+              >
+                <i className="fa-solid fa-user-circle" style={{ fontSize: '1.15rem' }}></i>
+                <span className={`role-tag role-${user?.role || 'reader'}`}>
+                  {user?.role}
+                </span>
+                <i
+                  className={`fa-solid fa-chevron-${accountOpen ? 'up' : 'down'}`}
+                  style={{ fontSize: '0.7rem', marginLeft: '4px', opacity: 0.85 }}
+                ></i>
+              </button>
 
-            <button
-              onClick={handleLogout}
-              className="btn btn-secondary btn-sm"
-              style={{ color: '#ef4444' }}
-            >
-              <i className="fa-solid fa-right-from-bracket"></i> Đăng xuất
-            </button>
+              {accountOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: '46px',
+                    minWidth: '210px',
+                    background: '#fff',
+                    color: '#0f172a',
+                    borderRadius: '10px',
+                    boxShadow: '0 12px 30px rgba(15, 23, 42, 0.2)',
+                    border: '1px solid #e2e8f0',
+                    overflow: 'hidden',
+                    zIndex: 200,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      navigate('/change-password');
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '11px 16px',
+                      border: 'none',
+                      borderBottom: '1px solid #f1f5f9',
+                      background: '#fff',
+                      color: '#0f172a',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      fontSize: '0.9rem',
+                      fontWeight: 500,
+                    }}
+                  >
+                    <i className="fa-solid fa-user-gear" style={{ color: '#2563eb' }}></i>
+                    Tài khoản & Mật khẩu
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    style={{
+                      width: '100%',
+                      padding: '11px 16px',
+                      border: 'none',
+                      background: '#fff',
+                      color: '#ef4444',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <i className="fa-solid fa-right-from-bracket"></i>
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
+            </div>
           </>
         ) : (
-          <>
-            <Link to="/login" className="btn btn-primary btn-sm">
-              <i className="fa-solid fa-right-to-bracket"></i> Đăng nhập
-            </Link>
-
-            <Link to="/register" className="btn btn-secondary btn-sm">
-              Đăng ký
-            </Link>
-          </>
+          <Link to="/login" className="btn btn-primary btn-sm">
+            <i className="fa-solid fa-right-to-bracket"></i> Đăng nhập
+          </Link>
         )}
       </div>
     </nav>

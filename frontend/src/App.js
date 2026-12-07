@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
 import AIChatBot from './components/AIChatBot';
 
@@ -8,7 +9,6 @@ import AIChatBot from './components/AIChatBot';
 import BookCatalog from './pages/BookCatalog';
 import BookDetail from './pages/BookDetail';
 import Login from './pages/Login';
-import Register from './pages/Register';
 import ManageBooks from './pages/ManageBooks';
 import BorrowManagement from './pages/BorrowManagement';
 import AuditLogs from './pages/AuditLogs';
@@ -17,6 +17,8 @@ import AdminUserManagement from './pages/AdminUserManagement';
 import AIKnowledgeAdmin from './pages/AIKnowledgeAdmin';
 import Announcements, { AnnouncementDetail } from './pages/Announcements';
 import Feedbacks from './pages/Feedbacks';
+import AdminThemeSettings from './pages/AdminThemeSettings';
+import About from './pages/About';
 
 // Protected Route Wrapper
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -43,15 +45,16 @@ const MyBorrowsRoute = () => {
 };
 
 function AppContent() {
+  const { isAuthenticated } = useAuth();
   return (
     <Router>
       <Navbar />
       <main>
         <Routes>
           <Route path="/" element={<BookCatalog />} />
+          <Route path="/about" element={<About />} />
           <Route path="/books/:id" element={<BookDetail />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
           <Route path="/my-borrows" element={<MyBorrowsRoute />} />
           <Route path="/change-password"element={
         <ProtectedRoute>
@@ -84,6 +87,11 @@ function AppContent() {
               <AIKnowledgeAdmin />
             </ProtectedRoute>
           } />
+          <Route path="/admin/theme" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <AdminThemeSettings />
+            </ProtectedRoute>
+          } />
           <Route path="/announcements" element={
             <ProtectedRoute><Announcements /></ProtectedRoute>
           } />
@@ -96,15 +104,17 @@ function AppContent() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <AIChatBot />
+      {isAuthenticated && <AIChatBot />}
     </Router>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
