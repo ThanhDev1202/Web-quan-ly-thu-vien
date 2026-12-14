@@ -1,16 +1,20 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import api from '../api/api';
+import MobileBottomNav from './MobileBottomNav';
 
 export default function Navbar() {
   const { user, logout, isAuthenticated } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [approvedList, setApprovedList] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [seenIds, setSeenIds] = useState([]);
   const notifRef = useRef(null);
   const accountRef = useRef(null);
@@ -110,16 +114,42 @@ export default function Navbar() {
     }
   };
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setNotifOpen(false);
+    setAccountOpen(false);
+  }, [location.pathname]);
+
   const handleLogout = () => {
     setNotifOpen(false);
     setAccountOpen(false);
+    setMobileMenuOpen(false);
     logout();
     navigate('/login');
   };
 
+  const isRouteActive = (target) => {
+    if (target === '/') return location.pathname === '/' || location.pathname.startsWith('/books/');
+    return location.pathname === target || location.pathname.startsWith(`${target}/`);
+  };
+
   return (
+    <>
     <nav className="navbar">
-      <div className="navbar-spacer" aria-hidden="true" />
+      <div className="navbar-left">
+        <button
+          type="button"
+          className="mobile-menu-toggle"
+          onClick={() => setMobileMenuOpen(true)}
+          aria-label="Mở menu điều hướng"
+        >
+          <i className="fa-solid fa-bars"></i>
+        </button>
+        <Link to="/" className="navbar-brand mobile-brand">
+          <i className="fa-solid fa-book-open-reader"></i>
+          <span>{theme?.siteName || 'Smart Library'}</span>
+        </Link>
+      </div>
       <div className="navbar-links">
         <Link to="/">
           Tra cứu
@@ -234,6 +264,7 @@ export default function Navbar() {
 
                 {notifOpen && (
                   <div
+                    className="notif-dropdown"
                     style={{
                       position: 'absolute',
                       right: 0,
@@ -436,5 +467,138 @@ export default function Navbar() {
         )}
       </div>
     </nav>
+
+    {/* Mobile Slide-Over Drawer Menu */}
+    {mobileMenuOpen && (
+      <div
+        className="mobile-drawer-backdrop"
+        onClick={() => setMobileMenuOpen(false)}
+      >
+        <aside
+          className="mobile-drawer"
+          onClick={(e) => e.stopPropagation()}
+          aria-label="Menu di động"
+        >
+          <div className="mobile-drawer-header">
+            <div className="mobile-drawer-brand">
+              <i className="fa-solid fa-book-open-reader"></i>
+              <span>{theme?.siteName || 'Smart Library'}</span>
+            </div>
+            <button
+              type="button"
+              className="mobile-drawer-close"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Đóng menu"
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          {isAuthenticated && (
+            <div className="mobile-drawer-user">
+              <i className="fa-solid fa-user-circle"></i>
+              <div>
+                <div className="mobile-drawer-username">
+                  {user?.fullName || user?.username || 'Thành viên'}
+                </div>
+                <span className={`role-tag role-${user?.role || 'reader'}`}>
+                  {user?.role}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="mobile-drawer-links">
+            <Link to="/" className={isRouteActive('/') ? 'active' : ''}>
+              <i className="fa-solid fa-book-open"></i> Tra cứu kho sách
+            </Link>
+
+            {!isAuthenticated && (
+              <Link to="/about" className={isRouteActive('/about') ? 'active' : ''}>
+                <i className="fa-solid fa-circle-info"></i> Giới thiệu
+              </Link>
+            )}
+
+            {isAuthenticated && (
+              <>
+                {user?.role === 'reader' && (
+                  <Link to="/my-borrows" className={isRouteActive('/my-borrows') ? 'active' : ''}>
+                    <i className="fa-solid fa-bookmark"></i> Mượn sách & lịch sử
+                  </Link>
+                )}
+
+                <Link to="/announcements" className={isRouteActive('/announcements') ? 'active' : ''}>
+                  <i className="fa-solid fa-bullhorn"></i> Thông báo
+                </Link>
+
+                <Link to="/feedbacks" className={isRouteActive('/feedbacks') ? 'active' : ''}>
+                  <i className="fa-solid fa-comment-dots"></i> Phản ánh
+                </Link>
+
+                {(user?.role === 'admin' || user?.role === 'librarian') && (
+                  <>
+                    <div className="mobile-drawer-section">Quản lý thư viện</div>
+                    <Link to="/manage-books" className={isRouteActive('/manage-books') ? 'active' : ''}>
+                      <i className="fa-solid fa-book"></i> Quản lý sách
+                    </Link>
+                    <Link to="/manage-borrows" className={isRouteActive('/manage-borrows') ? 'active' : ''}>
+                      <i className="fa-solid fa-clipboard-check"></i> Duyệt mượn/trả
+                    </Link>
+                  </>
+                )}
+
+                {user?.role === 'admin' && (
+                  <>
+                    <div className="mobile-drawer-section">Quản trị hệ thống</div>
+                    <Link to="/admin/users" className={isRouteActive('/admin/users') ? 'active' : ''}>
+                      <i className="fa-solid fa-users-gear"></i> Quản lý tài khoản
+                    </Link>
+                    <Link to="/admin/ai" className={isRouteActive('/admin/ai') ? 'active' : ''}>
+                      <i className="fa-solid fa-robot"></i> Tri thức AI
+                    </Link>
+                    <Link to="/audit-logs" className={isRouteActive('/audit-logs') ? 'active' : ''}>
+                      <i className="fa-solid fa-clock-rotate-left"></i> Nhật ký hệ thống
+                    </Link>
+                    <Link to="/admin/theme" className={isRouteActive('/admin/theme') ? 'active' : ''}>
+                      <i className="fa-solid fa-palette"></i> Tùy chỉnh giao diện
+                    </Link>
+                  </>
+                )}
+
+                <div className="mobile-drawer-section">Tài khoản</div>
+                <Link to="/change-password" className={isRouteActive('/change-password') ? 'active' : ''}>
+                  <i className="fa-solid fa-user-gear"></i> Tài khoản & Mật khẩu
+                </Link>
+              </>
+            )}
+          </div>
+
+          <div className="mobile-drawer-footer">
+            {isAuthenticated ? (
+              <button
+                type="button"
+                className="btn btn-danger"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={handleLogout}
+              >
+                <i className="fa-solid fa-right-from-bracket"></i> Đăng xuất
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                className="btn btn-primary"
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                <i className="fa-solid fa-right-to-bracket"></i> Đăng nhập
+              </Link>
+            )}
+          </div>
+        </aside>
+      </div>
+    )}
+
+    {/* Fixed Mobile Bottom Navigation Bar */}
+    <MobileBottomNav onOpenMenu={() => setMobileMenuOpen(true)} />
+    </>
   );
 }

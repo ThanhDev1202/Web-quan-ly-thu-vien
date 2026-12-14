@@ -488,7 +488,7 @@ export default function ManageBooks() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px', marginTop: '24px' }}>
+      <div className="manage-books-grid">
         {/* Form Thêm Sách */}
         <div style={{ background: 'white', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
           <h3 style={{ marginBottom: '16px', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -500,7 +500,7 @@ export default function ManageBooks() {
               <input type="text" className="form-control" placeholder="Tên sách đầy đủ..." value={newBook.title} onChange={e => setNewBook({...newBook, title: e.target.value})} required />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="mobile-stack-grid" style={{ gap: '12px' }}>
               <div className="form-group">
                 <label className="form-label">Mã ISBN:</label>
                 <input type="text" className="form-control" placeholder="VD: 978-604-01-2345-6" value={newBook.isbn} onChange={e => setNewBook({...newBook, isbn: e.target.value})} />
@@ -528,7 +528,7 @@ export default function ManageBooks() {
   <small>Nhập nhiều tác giả bằng dấu phẩy (,).</small>
 </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="mobile-stack-grid" style={{ gap: '12px' }}>
               <div className="form-group">
                 <label className="form-label">Nhà xuất bản:</label>
                 <input type="text" className="form-control" placeholder="NXB Giáo Dục..." value={newBook.publisher} onChange={e => setNewBook({...newBook, publisher: e.target.value})} />
@@ -676,7 +676,7 @@ export default function ManageBooks() {
 
               {copyMode === 'range' ? (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="mobile-stack-grid" style={{ gap: '12px' }}>
                     <div className="form-group">
                       <label className="form-label">Tiền tố mã (Prefix) *:</label>
                       <input 

@@ -72,7 +72,7 @@ export default function BookDetail() {
       </div>
 
       {/* Main Detail Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) 1fr', gap: '32px', alignItems: 'start' }}>
+      <div className="book-detail-grid">
         {/* Left Column: Cover & Information Box */}
         <div>
           <div style={{

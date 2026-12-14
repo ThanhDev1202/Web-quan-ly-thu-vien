@@ -170,7 +170,7 @@ export default function Feedbacks() {
             <i className="fa-solid fa-paper-plane"></i> Tạo Phản Ánh Mới
           </h3>
           <form onSubmit={handleCreate}>
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px' }}>
+            <div className="feedback-form-grid">
               <div className="form-group">
                 <label className="form-label">Tiêu đề phản ánh *:</label>
                 <input
@@ -325,7 +325,7 @@ export default function Feedbacks() {
                 {/* Staff Reply Form */}
                 {isStaff && (
                   <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px dashed #cbd5e1' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr auto', gap: '10px', alignItems: 'start' }}>
+                    <div className="feedback-reply-grid">
                       <select
                         className="form-control"
                         value={draft.status}

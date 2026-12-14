@@ -279,7 +279,7 @@ export default function AdminThemeSettings() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+        <div className="mobile-stack-grid" style={{ gap: '16px', marginBottom: '20px' }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Phông chữ:</label>
             <select
