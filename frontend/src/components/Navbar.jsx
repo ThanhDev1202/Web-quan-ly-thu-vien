@@ -196,7 +196,7 @@ export default function Navbar() {
                 </Link>
 
                 <Link to="/admin/ai">
-                  Tri thức AI
+                  Trợ lý AI
                 </Link>
 
                 <Link to="/audit-logs">
@@ -554,7 +554,7 @@ export default function Navbar() {
                       <i className="fa-solid fa-users-gear"></i> Quản lý tài khoản
                     </Link>
                     <Link to="/admin/ai" className={isRouteActive('/admin/ai') ? 'active' : ''}>
-                      <i className="fa-solid fa-robot"></i> Tri thức AI
+                      <i className="fa-solid fa-robot"></i> Trợ lý AI
                     </Link>
                     <Link to="/audit-logs" className={isRouteActive('/audit-logs') ? 'active' : ''}>
                       <i className="fa-solid fa-clock-rotate-left"></i> Nhật ký hệ thống

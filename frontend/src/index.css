@@ -367,11 +367,15 @@ tr:hover td {
   gap: 10px;
 }
 .chat-msg {
-  max-width: 80%;
+  max-width: 86%;
   padding: 10px 14px;
   border-radius: 12px;
   font-size: 0.88rem;
-  line-height: 1.4;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.chat-msg-text {
+  white-space: pre-wrap;
 }
 .chat-msg.bot {
   background: #f1f5f9;
@@ -379,11 +383,106 @@ tr:hover td {
   align-self: flex-start;
   border-bottom-left-radius: 2px;
 }
+.chat-msg.bot.chat-msg-warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.chat-msg.bot.chat-msg-error {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
 .chat-msg.user {
   background: #4f46e5;
   color: white;
   align-self: flex-end;
   border-bottom-right-radius: 2px;
+}
+.chat-mode-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+.chat-mode-db {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.chat-mode-faq {
+  background: #dcfce7;
+  color: #15803d;
+}
+.chat-mode-filter {
+  background: #fef3c7;
+  color: #b45309;
+}
+.chat-mode-llm {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.chat-sources {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+.chat-sources-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chat-sources-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e40af;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.chat-source-chip:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.chat-suggestion-chip {
+  background: #ffffff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.chat-suggestion-chip:hover {
+  background: #eef2ff;
+  border-color: #818cf8;
 }
 .chat-input-bar {
   display: flex;

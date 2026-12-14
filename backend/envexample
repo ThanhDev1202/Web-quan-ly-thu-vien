@@ -3,10 +3,10 @@ DB_HOST=localhost
 DB_PORT=3306
 DB_NAME=project
 DB_USER=root
-DB_PASSWORD=phamhai@01012006
+DB_PASSWORD=your_db_password
 JWT_SECRET=your_jwt_secret
 
-QDRANT_URL=http://localhost:6333
+# AI Chatbot (Ollama Function Calling - truy vấn trực tiếp CSDL books/authors/categories)
 OLLAMA_URL=http://localhost:11434
-EMBED_MODEL=bge-m3
-CHAT_MODEL=gemma3:1b
+CHAT_MODEL=qwen3.5:0.8b
+OLLAMA_TIMEOUT_MS=60000

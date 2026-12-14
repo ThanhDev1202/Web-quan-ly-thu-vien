@@ -1,6 +1,6 @@
 # Smart Library — Hệ Thống Quản Lý Thư Viện
 
-Ứng dụng web quản lý thư viện full-stack xây dựng với **Node.js (Express)**, **React**, **MySQL (Sequelize)** và tích hợp **Trợ lý AI RAG (Ollama + Qdrant)**.
+Ứng dụng web quản lý thư viện full-stack xây dựng với **Node.js (Express)**, **React**, **MySQL (Sequelize)** và tích hợp **Trợ lý AI Function Calling (Ollama + Bộ lọc ngôn từ/FAQ)**.
 
 ---
 
@@ -16,9 +16,10 @@
 - **Thông báo & Phản hồi**
   - Đăng thông báo chung (hỗ trợ đính kèm ảnh và liên kết).
   - Gửi và theo dõi góp ý / phản hồi từ độc giả.
-- **Trợ lý AI Thư viện (RAG)**
-  - Chatbot hỗ trợ tìm sách và giải đáp quy định thư viện dùng **Ollama** + **Qdrant**.
-  - Trang quản trị AI (`/admin/ai`) cho phép đồng bộ dữ liệu lên vector database và bật/tắt dịch vụ.
+- **Trợ lý AI Thư viện (Ollama Function Calling)**
+  - Chatbot tra cứu trực tiếp CSDL bằng cơ chế **Function Calling** (chỉ đọc giới hạn trong 4 bảng `books`, `authors`, `book_authors`, `categories`) và hỗ trợ giao tiếp thông thường qua **Ollama**.
+  - Tích hợp **bộ lọc xưng hô bậy bạ / ngôn từ thiếu lịch sự** và **bộ lọc câu hỏi thường gặp (FAQ)** chạy trước LLM để giảm tải cho mô hình.
+  - Trang quản trị AI (`/admin/ai`) theo dõi trạng thái Ollama, tỷ lệ giảm tải LLM, bật/tắt dịch vụ và quản lý từ khóa chặn / FAQ tùy chỉnh.
 - **Quản trị & Bảo mật (`admin`)**
   - Xác thực JWT và phân quyền theo vai trò (`admin`, `librarian`, `reader`).
   - Quản lý người dùng, xem thông tin cá nhân và đổi mật khẩu.
@@ -88,11 +89,10 @@ DB_USER=root
 DB_PASSWORD=your_db_password
 JWT_SECRET=your_jwt_secret
 
-# Tùy chọn: Cấu hình AI RAG (Ollama + Qdrant)
-QDRANT_URL=http://localhost:6333
+# Tùy chọn: Cấu hình Trợ lý AI (Ollama Function Calling)
 OLLAMA_URL=http://localhost:11434
-EMBED_MODEL=bge-m3
-CHAT_MODEL=gemma3:1b
+CHAT_MODEL=qwen3.5:0.8b
+OLLAMA_TIMEOUT_MS=60000
 ```
 
 ### 2. Frontend
@@ -197,7 +197,7 @@ cloudflared tunnel --url http://localhost:5000
 | `/api/uploads/:filename` | Truyền trực tiếp dữ liệu tệp/hình ảnh đã tải lên |
 | `/api/announcements` | Thông báo chung của thư viện |
 | `/api/feedbacks` | Góp ý / phản hồi người dùng |
-| `/api/rag` | Trợ lý AI RAG (`/chat`, `/status`, `/sync`, `/stop`, `/enabled`) |
+| `/api/chatbot` | Trợ lý AI Function Calling (`/chat`, `/status`, `/enabled`, `/config`, `/reset-stats`) |
 | `/api/settings` | Lưu và tải cấu hình giao diện |
 | `/api/users` | Quản lý tài khoản người dùng (`admin`) |
 | `/api/audit` | Nhật ký kiểm toán hệ thống (`admin`) |

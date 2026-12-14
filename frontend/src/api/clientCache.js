@@ -33,6 +33,7 @@ const CACHE_RULES = [
   { prefix: '/auth', ttl: 30 * 1000, persist: false, scope: 'user' },
   // Real-time / volatile endpoints: never cache
   { prefix: '/audit', ttl: 0, persist: false, scope: 'user' },
+  { prefix: '/chatbot', ttl: 0, persist: false, scope: 'user' },
   { prefix: '/rag', ttl: 0, persist: false, scope: 'user' },
 ];
 

@@ -22,7 +22,9 @@ router.use('/authors', authorRoutes);
 router.use('/copies', copyRoutes);
 router.use('/previews', previewRoutes);
 router.use('/upload', uploadRoutes);
-router.use('/rag', require('./rag')); // chat public; status/sync/stop admin-only
+const chatbotRoutes = require('./chatbot');
+router.use('/chatbot', chatbotRoutes); // chat public; status/config/enabled admin-only
+router.use('/rag', chatbotRoutes);     // backward-compatible alias to chatbot
 router.use('/announcements', require('./announcements')); // auth handled per-route
 router.use('/feedbacks', require('./feedbacks')); // auth handled per-route
 router.use('/settings', require('./settings')); // theme settings
