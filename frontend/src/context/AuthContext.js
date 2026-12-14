@@ -1,6 +1,7 @@
 
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { jwtDecode } from 'jwt-decode';
+import { clearApiCache } from '../api/api';
 
 const AuthContext = createContext();
 
@@ -27,6 +28,7 @@ export const AuthProvider = ({ children }) => {
         console.error('Invalid token:', e);
 
         sessionStorage.removeItem('jwt');
+        clearApiCache();
         setToken(null);
         setUser(null);
       }
@@ -39,6 +41,7 @@ export const AuthProvider = ({ children }) => {
    * LOGIN
    */
   const login = (newToken) => {
+    clearApiCache();
     sessionStorage.setItem('jwt', newToken);
     setToken(newToken);
   };
@@ -48,6 +51,7 @@ export const AuthProvider = ({ children }) => {
    */
   const logout = () => {
     sessionStorage.removeItem('jwt');
+    clearApiCache();
     setToken(null);
     setUser(null);
   };

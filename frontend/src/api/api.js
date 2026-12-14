@@ -1,4 +1,16 @@
 import axios from 'axios';
+import {
+  getCachePolicy,
+  buildCacheKey,
+  getCachedResponse,
+  setCachedResponse,
+  getInflightRequest,
+  setInflightRequest,
+  invalidateCacheForMutation,
+  invalidateCacheByPrefixes,
+  clearAllCache,
+  getCacheStats,
+} from './clientCache';
 
 const rawEnvApiUrl = (process.env.REACT_APP_API_URL || '').trim().replace(/\/+$/, '');
 
@@ -48,6 +60,64 @@ api.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
+// Automatically invalidate related cached GET entries after successful mutations
+api.interceptors.response.use(
+  (response) => {
+    const method = (response.config?.method || 'get').toLowerCase();
+    if (method !== 'get' && method !== 'head' && method !== 'options') {
+      invalidateCacheForMutation(response.config?.url || '');
+    }
+    return response;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Wrap api.get with client-side caching + in-flight request deduplication.
+// Callers can pass { cache: false } or { forceRefresh: true } or { cacheTtl: ms } in config.
+const rawGet = api.get.bind(api);
+api.get = (url, config = {}) => {
+  const policy = getCachePolicy(url, config);
+  if (policy.ttl <= 0) {
+    return rawGet(url, config);
+  }
+
+  const key = buildCacheKey(url, config.params, policy.scope);
+
+  if (!config.forceRefresh) {
+    const cached = getCachedResponse(key, policy.persist);
+    if (cached) {
+      return Promise.resolve({
+        data: cached.data,
+        status: cached.status,
+        statusText: cached.statusText,
+        headers: cached.headers,
+        config,
+        fromCache: true,
+      });
+    }
+  }
+
+  const inflight = getInflightRequest(key);
+  if (inflight) {
+    return inflight;
+  }
+
+  const requestPromise = rawGet(url, config).then((response) => {
+    if (response && response.status >= 200 && response.status < 300) {
+      setCachedResponse(key, url, response, policy.ttl, policy.persist);
+    }
+    return response;
+  });
+
+  setInflightRequest(key, requestPromise);
+  return requestPromise;
+};
+
+export const clearApiCache = clearAllCache;
+export const invalidateApiCache = (prefixes) =>
+  invalidateCacheByPrefixes(Array.isArray(prefixes) ? prefixes : [prefixes]);
+export const getApiCacheStats = getCacheStats;
 
 // Convert stored file/image path or legacy localhost URL into a network-accessible URL
 // served over HTTP by the backend (/api/uploads/<filename>).
