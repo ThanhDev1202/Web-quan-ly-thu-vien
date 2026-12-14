@@ -1,10 +1,10 @@
 {
   "siteName": "Smart Library",
-  "primaryColor": "#15803d",
-  "navbarBg": "#14532d",
-  "navbarBgEnd": "#166534",
-  "backgroundColor": "#f0fdf4",
-  "textColor": "#1e293b",
+  "primaryColor": "#0f172a",
+  "navbarBg": "#0f172a",
+  "navbarBgEnd": "#334155",
+  "backgroundColor": "#f8fafc",
+  "textColor": "#0f172a",
   "borderRadius": "0px",
   "fontFamily": "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"
 }

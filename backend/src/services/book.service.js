@@ -10,6 +10,7 @@ const {
 
 const { findOrCreateAuthors } = require('./author.service');
 const { createAuditLog } = require('./audit.service');
+const { normalizeMediaUrl } = require('./upload.service');
 
 /**
  * Helper: Create an error with HTTP status code
@@ -69,13 +70,16 @@ async function createBook({
     book = await sequelize.transaction(async (transaction) => {
 
       // Create book
+      const normalizedCoverImage = normalizeMediaUrl(coverImage);
+      const normalizedPreviewFileUrl = normalizeMediaUrl(previewFileUrl);
+
       const newBook = await Book.create({
         title: title.trim(),
         isbn,
         publisher,
         publicationYear,
         description,
-        coverImage,
+        coverImage: normalizedCoverImage,
         categoryId,
       }, { transaction });
 
@@ -93,12 +97,12 @@ async function createBook({
       }
 
       // Attach preview document if provided
-      if (previewFileUrl) {
+      if (normalizedPreviewFileUrl) {
         await BookPreview.create({
           bookId: newBook.id,
-          fileUrl: previewFileUrl,
+          fileUrl: normalizedPreviewFileUrl,
           fileType: previewFileType ||
-            (previewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
+            (normalizedPreviewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
           status: 'active',
         }, { transaction });
       }
@@ -196,15 +200,18 @@ async function updateBook(id, {
       }
 
       // Update book information
+      const normalizedCoverImage = coverImage !== undefined
+        ? normalizeMediaUrl(coverImage)
+        : existingBook.coverImage;
+      const normalizedPreviewFileUrl = normalizeMediaUrl(previewFileUrl);
+
       await existingBook.update({
         title,
         isbn,
         publisher,
         publicationYear,
         description,
-        coverImage: coverImage !== undefined
-          ? coverImage
-          : existingBook.coverImage,
+        coverImage: normalizedCoverImage,
         categoryId,
       }, { transaction });
 
@@ -220,12 +227,12 @@ async function updateBook(id, {
       }
 
       // Attach new preview document if provided
-      if (previewFileUrl) {
+      if (normalizedPreviewFileUrl) {
         await BookPreview.create({
           bookId: existingBook.id,
-          fileUrl: previewFileUrl,
+          fileUrl: normalizedPreviewFileUrl,
           fileType: previewFileType ||
-            (previewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
+            (normalizedPreviewFileUrl.endsWith('.epub') ? 'epub' : 'pdf'),
           status: 'active',
         }, { transaction });
       }

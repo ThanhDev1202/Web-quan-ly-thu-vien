@@ -59,6 +59,8 @@ async function saveUploadedFile({ fileName, fileData, fileType }, userId) {
       else if (mime.includes('jpeg') || mime.includes('jpg')) extension = '.jpg';
       else if (mime.includes('png')) extension = '.png';
       else if (mime.includes('webp')) extension = '.webp';
+      else if (mime.includes('gif')) extension = '.gif';
+      else if (mime.includes('svg')) extension = '.svg';
     }
 
     // Determine file extension
@@ -124,7 +126,54 @@ async function saveUploadedFile({ fileName, fileData, fileType }, userId) {
   return uploadResult;
 }
 
+/**
+ * Normalize media URL/path before saving to DB:
+ * - Strips localhost/127.0.0.1 origin or local filesystem prefix for uploaded files
+ * - Converts to canonical "/uploads/<file>" so it works from any client device
+ * - Leaves external https:// or http:// URLs intact
+ */
+function normalizeMediaUrl(rawUrl) {
+  if (rawUrl === undefined) return undefined;
+  if (rawUrl === null) return null;
+
+  const trimmed = String(rawUrl).trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+
+  const normalized = trimmed.replace(/\\/g, '/');
+
+  if (/^https?:\/\//i.test(normalized)) {
+    try {
+      const parsed = new URL(normalized);
+      const isLoopback =
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === '::1';
+      if (isLoopback) {
+        const match = parsed.pathname.match(/\/(?:api\/)?uploads\/+(.+)$/i);
+        if (match) {
+          return `/uploads/${match[1].replace(/^\/+/, '')}`;
+        }
+      }
+      return normalized;
+    } catch {
+      return normalized;
+    }
+  }
+
+  const uploadMatch = normalized.match(/(?:^|\/)(?:api\/)?uploads\/+(.+)$/i);
+  if (uploadMatch) {
+    return `/uploads/${uploadMatch[1].replace(/^\/+/, '')}`;
+  }
+
+  return normalized;
+}
+
 module.exports = {
   saveUploadedFile,
+  normalizeMediaUrl,
   UPLOADS_DIR,
 };

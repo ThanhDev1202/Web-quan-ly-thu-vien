@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getFullFileUrl } from '../api/api';
 
+const NO_COVER_FALLBACK =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="200" viewBox="0 0 280 200"><rect width="100%" height="100%" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="16">No Cover</text></svg>'
+  );
+
 export default function BookCatalog() {
   const [books, setBooks] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -128,7 +134,7 @@ export default function BookCatalog() {
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       onError={(e) => {
                         e.target.onerror = null;
-                        e.target.src = 'https://via.placeholder.com/280x200?text=No+Cover';
+                        e.target.src = NO_COVER_FALLBACK;
                       }}
                     />
                   ) : (

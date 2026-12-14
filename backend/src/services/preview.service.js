@@ -1,6 +1,7 @@
 
 const { BookPreview, sequelize } = require('../models');
 const { createAuditLog } = require('./audit.service');
+const { normalizeMediaUrl } = require('./upload.service');
 
 /**
  * Helper: Create error with HTTP status code
@@ -62,11 +63,12 @@ async function createPreview(
       }
 
       // Create preview document
+      const normalizedUrl = normalizeMediaUrl(fileUrl);
       const newPreview = await BookPreview.create({
         bookId,
-        fileUrl: fileUrl.trim(),
+        fileUrl: normalizedUrl,
         fileType: fileType ||
-          (fileUrl.toLowerCase().endsWith('.epub') ? 'epub' : 'pdf'),
+          (normalizedUrl.toLowerCase().endsWith('.epub') ? 'epub' : 'pdf'),
         status: status || 'active',
       }, { transaction });
 

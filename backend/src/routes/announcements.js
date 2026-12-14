@@ -3,6 +3,7 @@ const router = express.Router();
 const { verifyToken, authorize } = require('../middleware/auth');
 const { Announcement, User } = require('../models');
 const auditService = require('../services/audit.service');
+const { normalizeMediaUrl } = require('../services/upload.service');
 
 const staff = authorize('admin', 'librarian');
 const include = [{ model: User, as: 'author', attributes: ['id', 'fullName'] }];
@@ -51,7 +52,8 @@ router.post('/', verifyToken, staff, async (req, res) => {
     const content = String(req.body?.content || '').trim();
     if (!title || !content) return res.status(400).json({ error: 'Cần nhập tiêu đề và nội dung' });
     if (title.length > 255) return res.status(400).json({ error: 'Tiêu đề tối đa 255 ký tự' });
-    const imageUrl = req.body?.imageUrl ? String(req.body.imageUrl).slice(0, 255) : null;
+    const normalizedImg = normalizeMediaUrl(req.body?.imageUrl);
+    const imageUrl = normalizedImg ? String(normalizedImg).slice(0, 255) : null;
     const a = await Announcement.create({ authorId: req.user.id, title, content, imageUrl });
     log(req, 'ANNOUNCEMENT_CREATE', `Đăng thông báo #${a.id}: ${title}`);
     res.status(201).json(toPreview(await Announcement.findByPk(a.id, { include })));

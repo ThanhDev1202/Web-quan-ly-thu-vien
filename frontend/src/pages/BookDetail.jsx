@@ -3,6 +3,12 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import api, { getFullFileUrl } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
+const NO_COVER_FALLBACK =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="420" viewBox="0 0 340 420"><rect width="100%" height="100%" fill="#f1f5f9"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="18">No Cover Image</text></svg>'
+  );
+
 export default function BookDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -85,7 +91,7 @@ export default function BookDetail() {
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
                     e.target.onerror = null;
-                    e.target.src = 'https://via.placeholder.com/340x420?text=No+Cover+Image';
+                    e.target.src = NO_COVER_FALLBACK;
                   }}
                 />
               ) : (
