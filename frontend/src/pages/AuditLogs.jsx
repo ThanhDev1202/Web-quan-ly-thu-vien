@@ -29,7 +29,6 @@ export default function AuditLogs() {
     setLogs([]);
     setPagination({ page: 1, hasMore: true, total: 0 });
     fetchLogs(1, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterAction, filterDateFrom, filterDateTo]);
 
   const buildParams = (page) => {
@@ -61,7 +60,6 @@ export default function AuditLogs() {
     if (!loadingMore && pagination.hasMore) {
       fetchLogs(pagination.page + 1);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingMore, pagination]);
 
   // Intersection Observer – tự động load thêm khi scroll đến cuối

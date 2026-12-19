@@ -4,11 +4,25 @@ const path = require('path');
 const router = express.Router();
 const { verifyToken, authorize } = require('../middleware/auth');
 const auditService = require('../services/audit.service');
+const { normalizeMediaUrl } = require('../services/upload.service');
 
 const SETTINGS_FILE = path.join(__dirname, '../../data/theme-settings.json');
 
 const DEFAULT_THEME = {
   siteName: 'Smart Library',
+  logoUrl: '',
+  logoShape: 'rounded',
+  logoSize: 'md',
+  logoBg: 'subtle',
+  logoTextVisible: true,
+  heroBgMode: 'aurora',
+  heroBgColor1: '#1e3a8a',
+  heroBgColor2: '#4f46e5',
+  heroBgColor3: '#0ea5e9',
+  heroBgImageUrl: '',
+  heroBgImages: [],
+  heroBgSlideInterval: 5,
+  heroBgOverlay: '0.42',
   primaryColor: '#2563eb',
   navbarBg: '#1e3a8a',
   navbarBgEnd: '#1e40af',
@@ -20,6 +34,10 @@ const DEFAULT_THEME = {
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const ALLOWED_RADII = ['0px', '10px', '20px'];
+const ALLOWED_LOGO_SHAPES = ['rounded', 'circle', 'square'];
+const ALLOWED_LOGO_SIZES = ['sm', 'md', 'lg'];
+const ALLOWED_LOGO_BGS = ['transparent', 'subtle', 'white'];
+const ALLOWED_HERO_MODES = ['static', 'aurora', 'gradient', 'particles', 'image', 'christmas', 'tet', 'national_day'];
 
 function readTheme() {
   try {
@@ -56,6 +74,99 @@ router.put('/theme', verifyToken, authorize('admin'), (req, res) => {
 
     if (typeof body.siteName === 'string' && body.siteName.trim()) {
       next.siteName = body.siteName.trim().slice(0, 80);
+    }
+    if (body.logoUrl !== undefined) {
+      if (body.logoUrl === null || body.logoUrl === '') {
+        next.logoUrl = '';
+      } else if (typeof body.logoUrl === 'string') {
+        const trimmedLogo = body.logoUrl.trim();
+        if (!trimmedLogo) {
+          next.logoUrl = '';
+        } else {
+          const normalized = normalizeMediaUrl(trimmedLogo);
+          if (
+            normalized &&
+            (normalized.startsWith('/uploads/') ||
+              /^https?:\/\//i.test(normalized) ||
+              /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/i.test(normalized))
+          ) {
+            next.logoUrl = normalized.slice(0, 100000);
+          }
+        }
+      }
+    }
+    if (typeof body.logoShape === 'string' && ALLOWED_LOGO_SHAPES.includes(body.logoShape)) {
+      next.logoShape = body.logoShape;
+    }
+    if (typeof body.logoSize === 'string' && ALLOWED_LOGO_SIZES.includes(body.logoSize)) {
+      next.logoSize = body.logoSize;
+    }
+    if (typeof body.logoBg === 'string' && ALLOWED_LOGO_BGS.includes(body.logoBg)) {
+      next.logoBg = body.logoBg;
+    }
+    if (typeof body.logoTextVisible === 'boolean') {
+      next.logoTextVisible = body.logoTextVisible;
+    }
+    if (typeof body.heroBgMode === 'string' && ALLOWED_HERO_MODES.includes(body.heroBgMode)) {
+      next.heroBgMode = body.heroBgMode;
+    }
+    if (typeof body.heroBgColor1 === 'string' && HEX_COLOR_RE.test(body.heroBgColor1)) {
+      next.heroBgColor1 = body.heroBgColor1;
+    }
+    if (typeof body.heroBgColor2 === 'string' && HEX_COLOR_RE.test(body.heroBgColor2)) {
+      next.heroBgColor2 = body.heroBgColor2;
+    }
+    if (typeof body.heroBgColor3 === 'string' && HEX_COLOR_RE.test(body.heroBgColor3)) {
+      next.heroBgColor3 = body.heroBgColor3;
+    }
+    if (body.heroBgImageUrl !== undefined) {
+      if (body.heroBgImageUrl === null || body.heroBgImageUrl === '') {
+        next.heroBgImageUrl = '';
+      } else if (typeof body.heroBgImageUrl === 'string') {
+        const trimmedHero = body.heroBgImageUrl.trim();
+        if (!trimmedHero) {
+          next.heroBgImageUrl = '';
+        } else {
+          const normalizedHero = normalizeMediaUrl(trimmedHero);
+          if (
+            normalizedHero &&
+            (normalizedHero.startsWith('/uploads/') ||
+              /^https?:\/\//i.test(normalizedHero) ||
+              /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/i.test(normalizedHero))
+          ) {
+            next.heroBgImageUrl = normalizedHero.slice(0, 100000);
+          }
+        }
+      }
+    }
+    if (body.heroBgImages !== undefined) {
+      if (Array.isArray(body.heroBgImages)) {
+        const sanitizedImages = body.heroBgImages
+          .filter((item) => typeof item === 'string' && item.trim())
+          .map((item) => normalizeMediaUrl(item.trim()))
+          .filter(
+            (u) =>
+              u &&
+              (u.startsWith('/uploads/') ||
+                /^https?:\/\//i.test(u) ||
+                /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/i.test(u))
+          )
+          .slice(0, 12);
+        next.heroBgImages = sanitizedImages;
+        next.heroBgImageUrl = sanitizedImages[0] || '';
+      }
+    }
+    if (body.heroBgSlideInterval !== undefined) {
+      const sec = Number(body.heroBgSlideInterval);
+      if (!Number.isNaN(sec) && sec >= 2 && sec <= 30) {
+        next.heroBgSlideInterval = Math.round(sec);
+      }
+    }
+    if (body.heroBgOverlay !== undefined) {
+      const num = Number(body.heroBgOverlay);
+      if (!Number.isNaN(num) && num >= 0 && num <= 0.85) {
+        next.heroBgOverlay = String(num);
+      }
     }
     if (typeof body.primaryColor === 'string' && HEX_COLOR_RE.test(body.primaryColor)) {
       next.primaryColor = body.primaryColor;

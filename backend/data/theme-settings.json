@@ -1,5 +1,22 @@
 {
   "siteName": "Smart Library",
+  "logoUrl": "",
+  "logoShape": "rounded",
+  "logoSize": "md",
+  "logoBg": "subtle",
+  "logoTextVisible": true,
+  "heroBgMode": "image",
+  "heroBgColor1": "#1e3a8a",
+  "heroBgColor2": "#1e40af",
+  "heroBgColor3": "#0ea5e9",
+  "heroBgImageUrl": "/uploads/a11a5445-c271-41f1-b56b-6c3d665286a2-1797678819632-7814.jpg",
+  "heroBgImages": [
+    "/uploads/a11a5445-c271-41f1-b56b-6c3d665286a2-1797678819632-7814.jpg",
+    "/uploads/meme-bua-12-1797679045159-8670.jpg",
+    "/uploads/nmvv-1797679045208-5652.jpg"
+  ],
+  "heroBgSlideInterval": 5,
+  "heroBgOverlay": "0.35",
   "primaryColor": "#0f172a",
   "navbarBg": "#0f172a",
   "navbarBgEnd": "#334155",

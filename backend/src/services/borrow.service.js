@@ -12,6 +12,13 @@ function createError(message, statusCode) {
   return error;
 }
 
+function isPastDueDate(dueDate) {
+  if (!dueDate) return false;
+  const parsed = new Date(dueDate);
+  if (Number.isNaN(parsed.getTime())) return false;
+  return parsed < new Date();
+}
+
 /**
  * Helper: Create audit entry
  * Supports transaction when provided.
@@ -172,6 +179,10 @@ async function approveBorrow(id, librarianId) {
 
       if (record.status !== 'pending') {
         throw createError('Record not pending', 400);
+      }
+
+      if (isPastDueDate(record.dueDate)) {
+        throw createError('Không thể duyệt yêu cầu vì ngày hẹn trả đã quá hạn', 400);
       }
 
       const copy = await BookCopy.findByPk(record.copyId, {
@@ -390,6 +401,10 @@ async function confirmHandover(id, librarianId) {
 
       if (record.status !== 'approved') {
         throw createError('Record is not approved', 400);
+      }
+
+      if (isPastDueDate(record.dueDate)) {
+        throw createError('Không thể giao sách vì ngày nhận sách đã quá hạn phải trả', 400);
       }
 
       const copy = await BookCopy.findByPk(record.copyId, {

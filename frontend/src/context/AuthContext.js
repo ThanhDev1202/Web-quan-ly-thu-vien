@@ -1,7 +1,7 @@
 
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { jwtDecode } from 'jwt-decode';
-import { clearApiCache } from '../api/api';
+import api, { clearApiCache } from '../api/api';
 
 const AuthContext = createContext();
 
@@ -24,6 +24,22 @@ export const AuthProvider = ({ children }) => {
         }
 
         setUser(decoded); // contains { id, role }
+
+        let cancelled = false;
+        api
+          .get(`/users/${decoded.id}`)
+          .then((res) => {
+            if (!cancelled && res.data) {
+              setUser((prev) => ({ ...(prev || decoded), ...res.data }));
+            }
+          })
+          .catch(() => {
+            // Keep decoded token info if profile fetch fails
+          });
+
+        return () => {
+          cancelled = true;
+        };
       } catch (e) {
         console.error('Invalid token:', e);
 

@@ -245,6 +245,12 @@ export default function BorrowManagement() {
         record.dueDate &&
         new Date(record.dueDate) < new Date();
 
+    // Check whether a pending/approved request is already past its dueDate
+    const isExpiredBeforeHandover = (record) =>
+        (record.status === 'pending' || record.status === 'approved') &&
+        record.dueDate &&
+        new Date(record.dueDate) < new Date();
+
     // Calculate overdue days
     const getOverdueDays = (record) => {
         if (typeof record.overdueDays === 'number') return record.overdueDays;
@@ -636,7 +642,8 @@ export default function BorrowManagement() {
                                                 <>
                                                     <button
                                                         className="btn btn-success btn-sm"
-                                                        disabled={actionLoading}
+                                                        disabled={actionLoading || isExpiredBeforeHandover(r)}
+                                                        title={isExpiredBeforeHandover(r) ? 'Đã quá hạn phải trả, không thể duyệt' : ''}
                                                         onClick={() => handleApprove(r.id)}
                                                     >
                                                         <i className="fa-solid fa-check"></i>
@@ -671,7 +678,8 @@ export default function BorrowManagement() {
                                                 <>
                                                     <button
                                                         className="btn btn-success btn-sm"
-                                                        disabled={actionLoading}
+                                                        disabled={actionLoading || isExpiredBeforeHandover(r)}
+                                                        title={isExpiredBeforeHandover(r) ? 'Ngày nhận sách đã quá hạn phải trả, không thể giao sách' : ''}
                                                         onClick={() => handleHandover(r.id)}
                                                     >
                                                         <i className="fa-solid fa-book"></i>
@@ -686,6 +694,12 @@ export default function BorrowManagement() {
                                                         <i className="fa-solid fa-xmark"></i>
                                                         {' '}Hủy duyệt
                                                     </button>
+
+                                                    {isExpiredBeforeHandover(r) && (
+                                                        <span className="badge badge-overdue" title="Quá hạn phải trả trước khi nhận sách">
+                                                            Quá hạn nhận
+                                                        </span>
+                                                    )}
                                                 </>
                                             )}
 
